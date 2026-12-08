@@ -2285,6 +2285,7 @@ class Keyboard2View @JvmOverloads constructor(
                 for (i in 1..8) {
                     val sub = k.keys[i] ?: continue
                     if ((coveredSubLabels and (1 shl i)) == 0 &&
+                        !sub.hasFlagsAny(KeyValue.FLAG_HIDDEN_LABEL) &&
                         (allLegends || tribixbite.cleverkeys.theme.LookLegendPolicy.drawsCornerLabel(legends, sub.getString())))
                         drawnMask = drawnMask or (1 shl i)
                 }
