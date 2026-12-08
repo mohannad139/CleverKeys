@@ -74,8 +74,8 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Setup e
-      uses: e/actions/setup-e@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+    - name: Setup Gradle
+      uses: Gradle/actions/setup-e@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     # Only this dev-build workflow regenerates the icons. F-Droid builds the tagged commit with the
     # committed res/mipmap-* icons and compares against release.yml's APK, which never runs this,
@@ -110,8 +110,8 @@ jobs:
         chmod +x scripts/generate_icons.sh
         ./scripts/generate_icons.sh
 
-    - name: Clean e
-      run: ./ew clean
+    - name: Clean Gradle
+      run: ./Gradlew clean
 
     - name: Build debug APK
       run: ./gradlew assembleRelease
@@ -127,7 +127,7 @@ jobs:
 
     - name: Rename APKs with version
       run: |
-        cd build/outputs/apk/debug
+        cd build/outputs/apk/release
         for apk in *.apk; do
           if [[ "$apk" == *"universal"* ]]; then
             mv "$apk" "CleverKeys-${{ steps.sha.outputs.short }}-universal.apk"
@@ -147,7 +147,7 @@ jobs:
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: "cleverkeys-debug-${{ steps.sha.outputs.short }}"
-        path: build/outputs/apk/debug/*.apk
+        path: build/outputs/apk/release/*.apk
 
     - name: Remove the previous rolling dev release and its tag
       if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -169,7 +169,7 @@ jobs:
       if: github.ref == 'refs/heads/main' && github.event_name == 'push'
       uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
       with:
-        files: build/outputs/apk/debug/*.apk
+        files: build/outputs/apk/release/*.apk
         tag_name: dev
         target_commitish: ${{ github.sha }}
         name: "CleverKeys Dev Build (${{ steps.sha.outputs.short }})"
