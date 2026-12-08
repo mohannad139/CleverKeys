@@ -74,8 +74,8 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+    - name: Setup e
+      uses: e/actions/setup-e@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     # Only this dev-build workflow regenerates the icons. F-Droid builds the tagged commit with the
     # committed res/mipmap-* icons and compares against release.yml's APK, which never runs this,
@@ -110,11 +110,11 @@ jobs:
         chmod +x scripts/generate_icons.sh
         ./scripts/generate_icons.sh
 
-    - name: Clean Gradle
-      run: ./gradlew clean
+    - name: Clean e
+      run: ./ew clean
 
     - name: Build debug APK
-      run: ./gradlew assembleDebug
+      run: ./gradlew assembleRelease
       env:
         DEBUG_KEYSTORE: "debug.keystore"
         DEBUG_KEYSTORE_PASSWORD: debug0
