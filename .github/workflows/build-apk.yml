@@ -20,7 +20,7 @@
 #
 # The main-branch push is deliberately KEPT despite ci.yml also building there: the
 # two APKs are not interchangeable. ci.yml has no DEBUG_KEYSTORE secret, so
-# build. generates a throwaway keystore per run (build.:880) and its
+# build.gradle generates a throwaway keystore per run (build.gradle:880) and its
 # artifact cannot be installed over an earlier build. Only this workflow's APK is
 # signed with the stable key, and it is the one users actually receive. Use
 # workflow_dispatch to get a signed APK for a branch or PR.
@@ -38,7 +38,7 @@ on:
 permissions:
   contents: write
 
-# Only the newest push's build matters for the rolling ; this also stops two quick pushes
+# Only the newest push's build matters for the rolling release; this also stops two quick pushes
 # racing on the delete-and-recreate of `dev`. Per ref, so a branch dispatch never cancels main.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -78,7 +78,7 @@ jobs:
       uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     # Only this dev-build workflow regenerates the icons. F-Droid builds the tagged commit with the
-    # committed res/mipmap-* icons and compares against .yml's APK, which never runs this,
+    # committed res/mipmap-* icons and compares against release.yml's APK, which never runs this,
     # so nothing here can change F-Droid's reproducibility check.
     # The runner's apt mirrors fail DNS now and then (83896fe0: twice): skip the install when
     # ImageMagick is already on the image, retry it otherwise, and if it still fails build with
