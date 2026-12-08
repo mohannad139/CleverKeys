@@ -324,6 +324,7 @@ object KeyValueParser {
                 when (f) {
                     "dim" -> flags = flags or KeyValue.FLAG_SECONDARY
                     "small" -> flags = flags or KeyValue.FLAG_SMALLER_FONT
+                    "hidden" -> flags = flags or KeyValue.FLAG_HIDDEN_LABEL
                     else -> parseError("Unknown flag $f", m)
                 }
             }
