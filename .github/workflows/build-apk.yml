@@ -111,7 +111,7 @@ jobs:
         ./scripts/generate_icons.sh
 
     - name: Clean Gradle
-      run: ./Gradlew clean
+      run: ./gradlew clean
 
     - name: Build debug APK
       run: ./gradlew assembleRelease
