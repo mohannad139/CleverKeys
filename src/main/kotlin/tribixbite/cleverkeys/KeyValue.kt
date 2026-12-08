@@ -366,7 +366,7 @@ class KeyValue private constructor(
         const val FLAG_SMALLER_FONT = (1 shl FLAGS_OFFSET shl 5)
         // Dimmer symbol
         const val FLAG_SECONDARY = (1 shl FLAGS_OFFSET shl 6)
-        // Free: (1 << FLAGS_OFFSET << 7)
+        const val FLAG_HIDDEN_LABEL = (1 shl FLAGS_OFFSET shl 7)
 
         // Ranges for the different components
         private const val FLAGS_BITS = (0b11111111 shl FLAGS_OFFSET) // 8 bits wide
