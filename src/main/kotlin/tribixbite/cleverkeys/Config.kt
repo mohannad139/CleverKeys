@@ -901,7 +901,7 @@ object SettingsRanges {
     val SHORT_GESTURE_MIN_DISTANCE: IntRange = 10..60
 
     /** Short/long swipe boundary, percent of key diagonal (`short_gesture_max_distance`). */
-    val SHORT_GESTURE_MAX_DISTANCE: IntRange = 50..200
+    val SHORT_GESTURE_MAX_DISTANCE: IntRange = 50..900
 
     /** Custom key corner radius, percent of key width (`custom_border_radius`). See [ImportEnvelope]. */
     val CUSTOM_BORDER_RADIUS: IntRange = 0..20
