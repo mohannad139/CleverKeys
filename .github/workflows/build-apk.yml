@@ -75,7 +75,7 @@ jobs:
         java-version: '17'
 
     - name: Setup Gradle
-      uses: Gradle/actions/setup-e@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      uses: Gradle/actions/setup-Gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     # Only this dev-build workflow regenerates the icons. F-Droid builds the tagged commit with the
     # committed res/mipmap-* icons and compares against release.yml's APK, which never runs this,
