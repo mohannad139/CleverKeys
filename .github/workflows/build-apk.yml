@@ -20,7 +20,7 @@
 #
 # The main-branch push is deliberately KEPT despite ci.yml also building there: the
 # two APKs are not interchangeable. ci.yml has no DEBUG_KEYSTORE secret, so
-# build.gradle generates a throwaway keystore per run (build.gradle:880) and its
+# build. generates a throwaway keystore per run (build.:880) and its
 # artifact cannot be installed over an earlier build. Only this workflow's APK is
 # signed with the stable key, and it is the one users actually receive. Use
 # workflow_dispatch to get a signed APK for a branch or PR.
@@ -75,7 +75,7 @@ jobs:
         java-version: '17'
 
     - name: Setup Gradle
-      uses: Gradle/actions/setup-Gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
     # Only this dev-build workflow regenerates the icons. F-Droid builds the tagged commit with the
     # committed res/mipmap-* icons and compares against release.yml's APK, which never runs this,
