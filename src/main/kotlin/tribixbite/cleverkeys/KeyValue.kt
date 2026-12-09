@@ -146,6 +146,8 @@ class KeyValue private constructor(
         SELECT_LINE,
         // 2026-10-17: lower → Title → UPPER of the selection or the word at/before the cursor.
         CASE_CYCLE,
+        CURSOR_LEFT_CHAR,
+        CURSOR_RIGHT_CHAR,
     }
 
     enum class Placeholder {
@@ -848,6 +850,8 @@ class KeyValue private constructor(
             "cursor_right" -> sliderKey(Slider.Cursor_right, 1)
             "cursor_up" -> sliderKey(Slider.Cursor_up, 1)
             "cursor_down" -> sliderKey(Slider.Cursor_down, 1)
+            "cursor_left_char" -> editingKey(0xE008, Editing.CURSOR_LEFT_CHAR)
+            "cursor_right_char" -> editingKey(0xE006, Editing.CURSOR_RIGHT_CHAR)
 
             /* Timestamp keys - insert current date/time */
             "timestamp_date" -> makeTimestampKey("📅", "yyyy-MM-dd", FLAG_SMALLER_FONT)
