@@ -61,6 +61,11 @@ class KeyValue private constructor(
         // 2026-11-29: lock Ctrl on its key, as CAPS_LOCK locks Shift (Ctrl's North subkey on the
         // bundled layouts; maintainer). Appended (ordinal).
         CTRL_LOCK,
+        // Direct jump to the Nth enabled text layout (1-based, Settings > Layouts order). Appended (ordinal).
+        SWITCH_LAYOUT_1,
+        SWITCH_LAYOUT_2,
+        SWITCH_LAYOUT_3,
+        SWITCH_LAYOUT_4,
     }
 
     /**
@@ -682,6 +687,10 @@ class KeyValue private constructor(
             "switch_back_clipboard" -> eventKey("ABC", Event.SWITCH_BACK_CLIPBOARD, 0)
             "switch_forward" -> eventKey(0xE013, Event.SWITCH_FORWARD, FLAG_SMALLER_FONT)
             "switch_backward" -> eventKey(0xE014, Event.SWITCH_BACKWARD, FLAG_SMALLER_FONT)
+            "switch_layout_1" -> eventKey("L1", Event.SWITCH_LAYOUT_1, FLAG_SMALLER_FONT)
+            "switch_layout_2" -> eventKey("L2", Event.SWITCH_LAYOUT_2, FLAG_SMALLER_FONT)
+            "switch_layout_3" -> eventKey("L3", Event.SWITCH_LAYOUT_3, FLAG_SMALLER_FONT)
+            "switch_layout_4" -> eventKey("L4", Event.SWITCH_LAYOUT_4, FLAG_SMALLER_FONT)
             "switch_greekmath" -> eventKey("πλ∇¬", Event.SWITCH_GREEKMATH, FLAG_SMALLER_FONT)
             "change_method" -> eventKey(0xE009, Event.CHANGE_METHOD_PICKER, FLAG_SMALLER_FONT)
             "change_method_prev" -> eventKey(0xE009, Event.CHANGE_METHOD_AUTO, FLAG_SMALLER_FONT)

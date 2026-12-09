@@ -707,6 +707,11 @@ class KeyboardReceiver(
                 if (layoutManager.getLayoutCount() > 1) showTextLayout(layoutManager.incrTextLayout(-1))
             }
 
+            KeyValue.Event.SWITCH_LAYOUT_1 -> switchToLayoutNumber(0)
+            KeyValue.Event.SWITCH_LAYOUT_2 -> switchToLayoutNumber(1)
+            KeyValue.Event.SWITCH_LAYOUT_3 -> switchToLayoutNumber(2)
+            KeyValue.Event.SWITCH_LAYOUT_4 -> switchToLayoutNumber(3)
+
             KeyValue.Event.SWITCH_GREEKMATH -> {
                 val greekmath = layoutManager.loadNumpad(R.xml.greekmath)
                 if (greekmath != null) {
@@ -748,6 +753,11 @@ class KeyboardReceiver(
     private fun showTextLayout(layout: KeyboardData) {
         keyboardView.setKeyboard(layout)
         keyboard2.restoreAutoCapitalisation()
+    }
+
+    /** Jump straight to the layout at [index] in Settings > Layouts; ignored when it does not exist. */
+    private fun switchToLayoutNumber(index: Int) {
+        if (index < layoutManager.getLayoutCount()) showTextLayout(layoutManager.setTextLayout(index))
     }
 
     /**

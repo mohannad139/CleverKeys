@@ -130,6 +130,10 @@ object KeyLabels {
             KeyValue.Event.THEME_PREVIOUS -> getString(R.string.cmd_theme_previous)
             KeyValue.Event.TOGGLE_SCENE_MOTION -> getString(R.string.cmd_toggle_scene_motion)
             KeyValue.Event.TOGGLE_TRUE_BLACK -> getString(R.string.cmd_toggle_true_black)
+            KeyValue.Event.SWITCH_LAYOUT_1,
+            KeyValue.Event.SWITCH_LAYOUT_2,
+            KeyValue.Event.SWITCH_LAYOUT_3,
+            KeyValue.Event.SWITCH_LAYOUT_4 -> null
             KeyValue.Event.ACTION -> describeAction(kv, getString)
         }
 
