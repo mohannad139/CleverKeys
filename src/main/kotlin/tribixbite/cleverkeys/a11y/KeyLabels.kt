@@ -200,6 +200,8 @@ object KeyLabels {
             KeyValue.Editing.SELECT_WORD -> getString(R.string.cmd_select_word)
             KeyValue.Editing.SELECT_LINE -> getString(R.string.cmd_select_line)
             KeyValue.Editing.CASE_CYCLE -> getString(R.string.cmd_case_cycle)
+            KeyValue.Editing.CURSOR_LEFT_CHAR -> getString(R.string.key_descr_cursor_left)
+            KeyValue.Editing.CURSOR_RIGHT_CHAR -> getString(R.string.key_descr_cursor_right)
             // REPLACE/SHARE/ASSIST are context-menu actions with real text labels
             // supplied by the framework; echo their (non-font) symbol.
             KeyValue.Editing.REPLACE,
