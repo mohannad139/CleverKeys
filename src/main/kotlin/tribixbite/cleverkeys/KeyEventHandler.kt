@@ -1251,6 +1251,8 @@ class KeyEventHandler(
                     toEnd = ev == KeyValue.Editing.CURSOR_DOC_END,
                     select = (metaState and KeyEvent.META_SHIFT_ON) != 0,
                 )
+                KeyValue.Editing.CURSOR_LEFT_CHAR -> recv.dispatchKeyToClipboardEdit(KeyEvent.KEYCODE_DPAD_LEFT)
+                KeyValue.Editing.CURSOR_RIGHT_CHAR -> recv.dispatchKeyToClipboardEdit(KeyEvent.KEYCODE_DPAD_RIGHT)
                 // Other editing keys (share, replace, assist …) have no inline editor
                 // equivalent — no-op, never sent to the app behind the panel.
                 else -> {}
@@ -1326,6 +1328,8 @@ class KeyEventHandler(
                 KeyEvent.KEYCODE_MOVE_END,
                 metaState or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             )
+            KeyValue.Editing.CURSOR_LEFT_CHAR -> moveCursor(-1)
+            KeyValue.Editing.CURSOR_RIGHT_CHAR -> moveCursor(1)
             KeyValue.Editing.WORD_LEFT, KeyValue.Editing.WORD_RIGHT,
             KeyValue.Editing.SELECT_WORD_LEFT, KeyValue.Editing.SELECT_WORD_RIGHT,
             KeyValue.Editing.SELECT_WORD, KeyValue.Editing.SELECT_LINE -> navigateEditor(navigationCommand(ev))
