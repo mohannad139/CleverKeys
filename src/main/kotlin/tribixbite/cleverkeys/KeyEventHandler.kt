@@ -1813,6 +1813,20 @@ class KeyEventHandler(
         val conn = recv.getCurrentInputConnection() ?: return
         val et = getCursorPos(conn)
 
+        // Personal patch (not upstream): conn.setSelection() below shifts the selection by a
+        // raw logical character offset — correct for LTR text, but backwards for RTL (Arabic)
+        // text in any app whose EditText honors setSelection() directly (e.g. WhatsApp): the
+        // next character in logical/storage order sits visually to the LEFT in RTL text, not
+        // the right. A real DPAD KeyEvent instead lets the app's own bidi-aware caret logic
+        // decide — which is exactly what already happens correctly whenever setSelection()
+        // isn't supported. So for a plain single-step move with no active selection and no
+        // Shift held, always take that bidi-safe fallback and skip setSelection() entirely.
+        val hasActiveSelection = et != null && et.selectionStart != et.selectionEnd
+        if (!hasActiveSelection && (metaState and KeyEvent.META_SHIFT_ON) == 0) {
+            moveCursorFallback(d)
+            return
+        }
+
         if (et != null && canSetSelection(conn)) {
             var selStart = et.selectionStart
             var selEnd = et.selectionEnd

@@ -1911,30 +1911,34 @@ class Pointers(
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
             val hasNavSubkeys = hasNavigationSubkeys(ptr)
 
+            // Personal patch (not upstream): for a key whose only hold-eligibility comes from
+            // language-switch w/e subkeys (not real DPAD nav), use the precise, proportional
+            // Slider engine instead of TrackPoint's coarser repeat-timer joystick — the exact
+            // same mechanism plain cursor_left/cursor_right subkeys use elsewhere. Checked
+            // BEFORE (and independent of) snap.keyrepeat_enabled: this isn't key-repeat, and
+            // gating it on that setting let a user with key-repeat disabled fall straight
+            // through, past every other check below, into the hold-then-select subkey popover
+            // instead of activating the slide.
+            val navKey = ptr.key
+            val isLangSwitchHold = navKey != null &&
+                (isLanguageSwitchKey(navKey.keys[5]) || isLanguageSwitchKey(navKey.keys[6])) &&
+                !isNavigationKey(navKey.keys[5]) && !isNavigationKey(navKey.keys[6]) &&
+                !isNavigationKey(navKey.keys[7]) && !isNavigationKey(navKey.keys[8])
+            if (isLangSwitchHold) {
+                val slider = KeyValue.sliderKey(
+                    if (dx < 0) KeyValue.Slider.Cursor_left else KeyValue.Slider.Cursor_right, 1)
+                ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
+                ptr.value = slider
+                _handler.onPointerFlagsChanged(HapticEvent.TRACKPOINT_ACTIVATE)
+                startSliding(ptr, ptr.lastX, ptr.lastY, dx, dy, slider)
+                _handler.onPointerDown(slider, true)
+                return
+            }
+
             // TrackPoint mode: If key has nav subkeys and long press fires, ALWAYS enter TrackPoint
             // This allows: quick swipe+release = short gesture, hold past longPressTimeout = TrackPoint
             // Movement doesn't prevent TrackPoint - user can move finger then hold to activate
             if (snap.keyrepeat_enabled && hasNavSubkeys) {
-                val navKey = ptr.key
-                // Personal patch (not upstream): for a key whose hold-eligibility came only from
-                // language-switch w/e subkeys (not real DPAD nav), use the precise, proportional
-                // Slider engine instead of TrackPoint's coarser repeat-timer joystick — the exact
-                // same mechanism plain cursor_left/cursor_right subkeys use elsewhere.
-                val isLangSwitchHold = navKey != null &&
-                    (isLanguageSwitchKey(navKey.keys[5]) || isLanguageSwitchKey(navKey.keys[6])) &&
-                    !isNavigationKey(navKey.keys[5]) && !isNavigationKey(navKey.keys[6]) &&
-                    !isNavigationKey(navKey.keys[7]) && !isNavigationKey(navKey.keys[8])
-                if (isLangSwitchHold) {
-                    val slider = KeyValue.sliderKey(
-                        if (dx < 0) KeyValue.Slider.Cursor_left else KeyValue.Slider.Cursor_right, 1)
-                    ptr.flags = ptr.flags and FLAG_P_DEFERRED_DOWN.inv()
-                    ptr.value = slider
-                    _handler.onPointerFlagsChanged(HapticEvent.TRACKPOINT_ACTIVATE)
-                    startSliding(ptr, ptr.lastX, ptr.lastY, dx, dy, slider)
-                    _handler.onPointerDown(slider, true)
-                    return
-                }
-
                 if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "TRACKPOINT: Entering TrackPoint mode for key with nav subkeys ${ptr.value}, movement=$movementDist")
                 ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_TRACKPOINT_MODE
                 // Store CURRENT finger position as joystick center (not initial touch point)
