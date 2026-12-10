@@ -264,6 +264,13 @@ object KeyValueParser {
                     }
                 }
 
+                // Personal patch (not upstream): shows the payload as-is, does nothing when
+                // pressed/swiped. See KeyValue.displayOnlyKey.
+                "display" -> {
+                    payload = parseSingleQuotedString(m)
+                    return KeyValue.displayOnlyKey(payload)
+                }
+
                 "char" -> {
                     payload = parsePayloadWord(m)
                     if (payload.length != 1) {

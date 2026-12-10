@@ -163,7 +163,10 @@ class KeyValue private constructor(
         SHINDOT,
         SINDOT,
         OLE,
-        METEG
+        METEG,
+        // Personal patch (not upstream): a generic "shows a symbol, does nothing when
+        // pressed/swiped" placeholder — see [KeyValue.displayOnlyKey].
+        DISPLAY_ONLY
     }
 
     enum class Kind {
@@ -467,6 +470,15 @@ class KeyValue private constructor(
                 FLAG_SPECIAL or FLAG_SECONDARY or FLAG_KEY_FONT
             )
         }
+
+        /** Personal patch (not upstream): a key that shows [symbol] exactly as given but is a
+         *  total no-op when pressed or swiped — for putting a subkey's displayed position
+         *  completely independently of whichever direction actually performs some other action
+         *  (pair it with that other key's own `flags='hidden'`, see [KeyValue.FLAG_HIDDEN_LABEL],
+         *  so only one visible label exists for the pair). */
+        @JvmStatic
+        fun displayOnlyKey(symbol: String): KeyValue =
+            KeyValue(symbol, Kind.Placeholder, Placeholder.DISPLAY_ONLY.ordinal, FLAG_SECONDARY)
 
         /** A key that do nothing but has a unique ID. */
         private fun placeholderKey(id: Placeholder): KeyValue =
