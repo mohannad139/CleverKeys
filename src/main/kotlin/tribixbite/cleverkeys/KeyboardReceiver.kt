@@ -711,6 +711,12 @@ class KeyboardReceiver(
             KeyValue.Event.SWITCH_LAYOUT_2 -> switchToLayoutNumber(1)
             KeyValue.Event.SWITCH_LAYOUT_3 -> switchToLayoutNumber(2)
             KeyValue.Event.SWITCH_LAYOUT_4 -> switchToLayoutNumber(3)
+            KeyValue.Event.SWITCH_LAYOUT_5 -> switchToLayoutNumber(4)
+            KeyValue.Event.SWITCH_LAYOUT_6 -> switchToLayoutNumber(5)
+            KeyValue.Event.SWITCH_LAYOUT_7 -> switchToLayoutNumber(6)
+            KeyValue.Event.SWITCH_LAYOUT_8 -> switchToLayoutNumber(7)
+            KeyValue.Event.SWITCH_LAYOUT_9 -> switchToLayoutNumber(8)
+            KeyValue.Event.SWITCH_LAYOUT_10 -> switchToLayoutNumber(9)
 
             KeyValue.Event.SWITCH_GREEKMATH -> {
                 val greekmath = layoutManager.loadNumpad(R.xml.greekmath)

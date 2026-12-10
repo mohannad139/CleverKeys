@@ -66,6 +66,12 @@ class KeyValue private constructor(
         SWITCH_LAYOUT_2,
         SWITCH_LAYOUT_3,
         SWITCH_LAYOUT_4,
+        SWITCH_LAYOUT_5,
+        SWITCH_LAYOUT_6,
+        SWITCH_LAYOUT_7,
+        SWITCH_LAYOUT_8,
+        SWITCH_LAYOUT_9,
+        SWITCH_LAYOUT_10,
     }
 
     /**
@@ -703,6 +709,12 @@ class KeyValue private constructor(
             "switch_layout_2" -> eventKey("L2", Event.SWITCH_LAYOUT_2, FLAG_SMALLER_FONT)
             "switch_layout_3" -> eventKey("L3", Event.SWITCH_LAYOUT_3, FLAG_SMALLER_FONT)
             "switch_layout_4" -> eventKey("L4", Event.SWITCH_LAYOUT_4, FLAG_SMALLER_FONT)
+            "switch_layout_5" -> eventKey("L5", Event.SWITCH_LAYOUT_5, FLAG_SMALLER_FONT)
+            "switch_layout_6" -> eventKey("L6", Event.SWITCH_LAYOUT_6, FLAG_SMALLER_FONT)
+            "switch_layout_7" -> eventKey("L7", Event.SWITCH_LAYOUT_7, FLAG_SMALLER_FONT)
+            "switch_layout_8" -> eventKey("L8", Event.SWITCH_LAYOUT_8, FLAG_SMALLER_FONT)
+            "switch_layout_9" -> eventKey("L9", Event.SWITCH_LAYOUT_9, FLAG_SMALLER_FONT)
+            "switch_layout_10" -> eventKey("L10", Event.SWITCH_LAYOUT_10, FLAG_SMALLER_FONT)
             "switch_greekmath" -> eventKey("πλ∇¬", Event.SWITCH_GREEKMATH, FLAG_SMALLER_FONT)
             "change_method" -> eventKey(0xE009, Event.CHANGE_METHOD_PICKER, FLAG_SMALLER_FONT)
             "change_method_prev" -> eventKey(0xE009, Event.CHANGE_METHOD_AUTO, FLAG_SMALLER_FONT)

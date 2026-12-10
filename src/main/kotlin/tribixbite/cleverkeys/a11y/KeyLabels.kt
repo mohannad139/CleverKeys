@@ -133,7 +133,13 @@ object KeyLabels {
             KeyValue.Event.SWITCH_LAYOUT_1,
             KeyValue.Event.SWITCH_LAYOUT_2,
             KeyValue.Event.SWITCH_LAYOUT_3,
-            KeyValue.Event.SWITCH_LAYOUT_4 -> null
+            KeyValue.Event.SWITCH_LAYOUT_4,
+            KeyValue.Event.SWITCH_LAYOUT_5,
+            KeyValue.Event.SWITCH_LAYOUT_6,
+            KeyValue.Event.SWITCH_LAYOUT_7,
+            KeyValue.Event.SWITCH_LAYOUT_8,
+            KeyValue.Event.SWITCH_LAYOUT_9,
+            KeyValue.Event.SWITCH_LAYOUT_10 -> null
             KeyValue.Event.ACTION -> describeAction(kv, getString)
         }
 
