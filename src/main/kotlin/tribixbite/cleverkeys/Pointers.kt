@@ -2000,7 +2000,13 @@ class Pointers(
         }
 
         // Hold-then-select subkey popover: replaces key repeat on the keys it applies to.
-        if (snap.subkey_popover_enabled && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
+        // Personal patch (not upstream): a key's own FLAG_FORCE_REPEAT/FLAG_FORCE_POPOVER
+        // overrides the global subkey_popover_enabled setting for that key specifically —
+        // FORCE_REPEAT skips the popover attempt outright (falls through to key-repeat below),
+        // FORCE_POPOVER attempts it even when the global setting is off.
+        val wantsPopover = ptr.value?.hasFlagsAny(KeyValue.FLAG_FORCE_REPEAT) != true &&
+            (snap.subkey_popover_enabled || ptr.value?.hasFlagsAny(KeyValue.FLAG_FORCE_POPOVER) == true)
+        if (wantsPopover && movementDist <= HOLD_STILLNESS_PX && tryOpenSubkeyPopover(ptr, snap)) {
             return
         }
 
@@ -2040,7 +2046,10 @@ class Pointers(
         // Navigation is an arrow as the key's own value too (a custom layout's arrow key), not
         // only a key with arrow subkeys; before 2026-11-25 such an arrow acted once on a hold.
         val isBackspaceOrNav = isBackspaceKey(kv) || isNavigationKey(kv) || hasNavigationSubkeys(ptr)
-        if (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav)) {
+        // Personal patch (not upstream): FLAG_FORCE_REPEAT guarantees repeat for this key
+        // regardless of the keyrepeat_enabled/keyrepeat_backspace_only global settings.
+        if (kv.hasFlagsAny(KeyValue.FLAG_FORCE_REPEAT) ||
+            (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav))) {
             // If this was a deferred down (potential swipe), output the initial character first
             // This handles holding space/letters without moving - outputs initial char then repeats
             if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {

@@ -332,6 +332,11 @@ object KeyValueParser {
                     "dim" -> flags = flags or KeyValue.FLAG_SECONDARY
                     "small" -> flags = flags or KeyValue.FLAG_SMALLER_FONT
                     "hidden" -> flags = flags or KeyValue.FLAG_HIDDEN_LABEL
+                    // Personal patch (not upstream): per-key override of what a long press on
+                    // this key does, regardless of the subkey_popover_enabled/keyrepeat_enabled
+                    // global settings. See KeyValue.FLAG_FORCE_REPEAT/FLAG_FORCE_POPOVER.
+                    "force_repeat" -> flags = flags or KeyValue.FLAG_FORCE_REPEAT
+                    "force_popover" -> flags = flags or KeyValue.FLAG_FORCE_POPOVER
                     else -> parseError("Unknown flag $f", m)
                 }
             }

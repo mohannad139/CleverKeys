@@ -362,7 +362,12 @@ class KeyValue private constructor(
 
     companion object {
         // Bit-packing constants
-        private const val FLAGS_OFFSET = 20
+        // Personal patch (not upstream): widened from 20 to 18 (and FLAGS_BITS from 8 to 10
+        // bits below) to make room for FLAG_FORCE_REPEAT/FLAG_FORCE_POPOVER — the 8-bit flags
+        // field was full. 18 bits of VALUE_BITS remains far more than any Kind's payload needs
+        // (char codes, keycodes, small enum ordinals); the init{} check below still verifies
+        // the three fields tile all 32 bits with no overlap or holes.
+        private const val FLAGS_OFFSET = 18
         private const val KIND_OFFSET = 28
 
         // Flag constants (exported as public for external usage)
@@ -383,11 +388,17 @@ class KeyValue private constructor(
         // Dimmer symbol
         const val FLAG_SECONDARY = (1 shl FLAGS_OFFSET shl 6)
         const val FLAG_HIDDEN_LABEL = (1 shl FLAGS_OFFSET shl 7)
+        // Personal patch (not upstream): per-key override of the long-press behaviour, instead
+        // of only the two global settings (subkey_popover_enabled / keyrepeat_enabled) deciding
+        // for every key alike. See the handleLongPress / tryOpenSubkeyPopover call site in
+        // Pointers.kt. If both are set on the same key, FORCE_REPEAT takes priority.
+        const val FLAG_FORCE_REPEAT = (1 shl FLAGS_OFFSET shl 8)
+        const val FLAG_FORCE_POPOVER = (1 shl FLAGS_OFFSET shl 9)
 
         // Ranges for the different components
-        private const val FLAGS_BITS = (0b11111111 shl FLAGS_OFFSET) // 8 bits wide
+        private const val FLAGS_BITS = (0b1111111111 shl FLAGS_OFFSET) // 10 bits wide
         private const val KIND_BITS = (0b1111 shl KIND_OFFSET) // 4 bits wide
-        private const val VALUE_BITS = 0b11111111111111111111 // 20 bits wide
+        private const val VALUE_BITS = 0b111111111111111111 // 18 bits wide
 
         init {
             check((FLAGS_BITS and KIND_BITS) == 0) { "FLAGS and KIND overlap" }
