@@ -2037,8 +2037,8 @@ class Pointers(
             _handler.onPointerDown(kv, true)
             return
         }
-        // Special keys
-        if (kv.hasFlagsAny(KeyValue.FLAG_SPECIAL)) {
+        // Special keys (single-step cursor keys are the exception: they repeat on hold)
+        if (kv.hasFlagsAny(KeyValue.FLAG_SPECIAL) && !isRepeatingCursorKey(kv)) {
             return
         }
         // For every other keys, key-repeat
@@ -2049,6 +2049,7 @@ class Pointers(
         // Personal patch (not upstream): FLAG_FORCE_REPEAT guarantees repeat for this key
         // regardless of the keyrepeat_enabled/keyrepeat_backspace_only global settings.
         if (kv.hasFlagsAny(KeyValue.FLAG_FORCE_REPEAT) ||
+            isRepeatingCursorKey(kv) ||
             (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav))) {
             // If this was a deferred down (potential swipe), output the initial character first
             // This handles holding space/letters without moving - outputs initial char then repeats
@@ -2353,6 +2354,19 @@ class Pointers(
             android.view.KeyEvent.KEYCODE_DPAD_DOWN,
             android.view.KeyEvent.KEYCODE_DPAD_LEFT,
             android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> true
+            else -> false
+        }
+    }
+
+    /**
+     * Personal patch (not upstream): cursor_left_char / cursor_right_char are named keys that
+     * cannot carry a `flags='force_repeat'`, and being FLAG_SPECIAL they were skipped by
+     * key-repeat. They always repeat on hold, regardless of the global key-repeat settings.
+     */
+    private fun isRepeatingCursorKey(kv: KeyValue?): Boolean {
+        if (kv == null || kv.getKind() != KeyValue.Kind.Editing) return false
+        return when (kv.getEditing()) {
+            KeyValue.Editing.CURSOR_LEFT_CHAR, KeyValue.Editing.CURSOR_RIGHT_CHAR -> true
             else -> false
         }
     }
