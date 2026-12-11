@@ -422,6 +422,13 @@ class Pointers(
             return
         }
 
+        // Personal patch (not upstream): the `variants` grid popup — release types the
+        // highlighted cell.
+        if (ptr.hasFlagsAny(FLAG_P_VARIANTS_MODE)) {
+            finishVariantsPopover(ptr)
+            return
+        }
+
         // Handle TrackPoint mode completion
         if (ptr.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) {
             if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: TRACKPOINT completion")
@@ -1300,6 +1307,13 @@ class Pointers(
             return
         }
 
+        // Personal patch (not upstream): the `variants` grid popup — movement only re-targets
+        // the highlighted cell.
+        if (ptr.hasFlagsAny(FLAG_P_VARIANTS_MODE)) {
+            updateVariantsPopover(ptr, x, y)
+            return
+        }
+
         // Handle TrackPoint mode: joystick-style - position tracked, timer handles repeating
         // Just update position, the handleTrackPointRepeat timer will use lastX/lastY
         if (ptr.hasFlagsAny(FLAG_P_TRACKPOINT_MODE)) {
@@ -1908,6 +1922,15 @@ class Pointers(
         // flight, so they read the configuration captured when that press began.
         val snap = ptr.snap
 
+        // Personal patch (not upstream): a key's own `variants` grid always wins on a still
+        // hold, ahead of every global setting below — it is an explicit, unambiguous per-key
+        // marker, not a behaviour that competes with subkey_popover_enabled/keyrepeat_enabled.
+        val keyVariants = ptr.key.variants
+        if (keyVariants != null && ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && movementDist <= HOLD_STILLNESS_PX) {
+            openVariantsPopover(ptr, keyVariants)
+            return
+        }
+
         if (ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN)) {
             val hasNavSubkeys = hasNavigationSubkeys(ptr)
 
@@ -2224,6 +2247,49 @@ class Pointers(
         _longpress_handler.removeMessages(state.dwellWhat)
         ptr.popover = null
         _handler.onSubkeyPopoverDismiss()
+    }
+
+    // ---- Personal patch (not upstream): the `variants` long-press grid popup. ----
+
+    private fun openVariantsPopover(ptr: Pointer, grid: List<List<String>>) {
+        val metrics = _handler.subkeyPopoverMetrics(ptr.key) ?: return
+        val halfW = metrics.cellWidth / 2f
+        val halfH = metrics.cellHeight / 2f
+        val state = tribixbite.cleverkeys.popover.VariantsPopoverState(
+            anchorLeft = ptr.keyCenterX - halfW,
+            anchorTop = ptr.keyCenterY - halfH,
+            anchorRight = ptr.keyCenterX + halfW,
+            anchorBottom = ptr.keyCenterY + halfH,
+            grid = grid,
+        )
+        state.track(ptr.lastX, ptr.lastY)
+        ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_VARIANTS_MODE
+        ptr.variantsPopover = state
+        _handler.onVariantsPopoverShow(state)
+        _handler.onPointerFlagsChanged(HapticEvent.LONG_PRESS)
+    }
+
+    private fun updateVariantsPopover(ptr: Pointer, x: Float, y: Float) {
+        val state = ptr.variantsPopover ?: return
+        val before = state.highlightRow to state.highlightCol
+        state.track(x, y)
+        _handler.onVariantsPopoverUpdate(state)
+        if (before != (state.highlightRow to state.highlightCol)) {
+            _handler.onPointerFlagsChanged(HapticEvent.KEY_PRESS)
+        }
+    }
+
+    private fun finishVariantsPopover(ptr: Pointer) {
+        val state = ptr.variantsPopover
+        ptr.variantsPopover = null
+        _handler.onVariantsPopoverDismiss()
+        if (state != null) {
+            val chosen = KeyValue.makeStringKey(state.highlightedValue())
+            _handler.onPointerDown(chosen, true)
+            _handler.onPointerUp(chosen, ptr.modifiers)
+        }
+        removePtr(ptr)
+        _handler.onPointerFlagsChanged(null)
     }
 
     private fun assignRequest(keyCode: String, slot: PopoverSlot, mode: SubkeyAssignRequest.Mode): SubkeyAssignRequest {
@@ -2545,6 +2611,9 @@ class Pointers(
          */
         var popover: SubkeyPopoverState? = null
 
+        /** Personal patch (not upstream): the open `variants` grid popup, see [FLAG_P_VARIANTS_MODE]. */
+        var variantsPopover: tribixbite.cleverkeys.popover.VariantsPopoverState? = null
+
         fun hasFlagsAny(has: Int): Boolean {
             return (flags and has) != 0
         }
@@ -2834,6 +2903,19 @@ class Pointers(
          * accessibility surface, so it never opens then. Default false for test fakes.
          */
         fun isTouchExplorationEnabled(): Boolean = false
+
+        // ---- Personal patch (not upstream): the `variants` long-press grid popup. Mirrors the
+        // subkey popover's show/update/dismiss shape, but for an arbitrary grid instead of the
+        // 8 compass slots. ----
+
+        /** A variants popup opened; draw [state] until [onVariantsPopoverDismiss]. */
+        fun onVariantsPopoverShow(state: tribixbite.cleverkeys.popover.VariantsPopoverState) {}
+
+        /** The variants popup's highlighted cell changed; redraw. */
+        fun onVariantsPopoverUpdate(state: tribixbite.cleverkeys.popover.VariantsPopoverState) {}
+
+        /** The variants popup closed. */
+        fun onVariantsPopoverDismiss() {}
     }
 
     companion object {
@@ -2864,6 +2946,8 @@ class Pointers(
 
         /** Hold-then-select subkey popover is open for this pointer (docs/specs/subkey-popover.md). */
         const val FLAG_P_POPOVER_MODE = 1 shl 12
+        /** Personal patch (not upstream): a `variants` grid popup is open for this pointer. */
+        const val FLAG_P_VARIANTS_MODE = 1 shl 13
 
         /**
          * The state bits of a latched or locked modifier that outlive its press, carried by

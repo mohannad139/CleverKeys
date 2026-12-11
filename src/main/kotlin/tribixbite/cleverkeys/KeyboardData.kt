@@ -327,7 +327,15 @@ class KeyboardData private constructor(
          * Per-key styling from the XML (`<key>` attributes over its `<row>`'s), or null. Drawing
          * only: the key's cell, hit-testing and swipe key centres ignore it ([KeyStyles.frame]).
          */
-        val style: KeyStyle? = null
+        val style: KeyStyle? = null,
+        /**
+         * Personal patch (not upstream): an arbitrary-size grid of extra characters shown in a
+         * long-press popup, completely independent of [keys] (the 8 compass subkeys) and of the
+         * short swipes they still do. From the `variants` XML attribute: rows separated by `;`,
+         * items within a row separated by `,` — e.g. `variants="پ,ٮ;﷽,ﷺ"` is a 2×2 grid. Null
+         * when the key has no such attribute. See [tribixbite.cleverkeys.popover.VariantsPopoverState].
+         */
+        val variants: List<List<String>>? = null
     ) {
         /** Whether key at [index] as [flag]. */
         fun keyHasFlag(index: Int, flag: Int): Boolean =
@@ -443,12 +451,19 @@ class KeyboardData private constructor(
                 val width = attribute_float(parser, "width", 1f)
                 val shift = attribute_float(parser, "shift", 0f)
                 val indication = parser.getAttributeValue(null, "indication")
+                // Personal patch (not upstream): `variants="a,b;c,d"` — `;` separates rows,
+                // `,` separates items within a row. See the `variants` field doc above.
+                val variants = parser.getAttributeValue(null, "variants")?.let { raw ->
+                    raw.split(';')
+                        .map { row -> row.split(',').map { it.trim() }.filter { it.isNotEmpty() } }
+                        .filter { it.isNotEmpty() }
+                }?.takeIf { it.isNotEmpty() }
                 // Per-key styling over the row's (KeyStyle precedence: key > row).
                 val own = KeyStyles.parse("key", { parser.getAttributeValue(null, it) }, problems)
                 val style = own?.over(rowStyle) ?: rowStyle
                 while (parser.next() != XmlPullParser.END_TAG)
                     continue
-                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication, style)
+                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication, style, variants)
             }
         }
     }

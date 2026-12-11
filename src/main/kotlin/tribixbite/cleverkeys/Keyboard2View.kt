@@ -1248,6 +1248,24 @@ class Keyboard2View @JvmOverloads constructor(
     /** TalkBack's touch exploration: the subkey popover stays closed (it has no a11y nodes). */
     override fun isTouchExplorationEnabled(): Boolean = _a11yManager?.isTouchExplorationEnabled == true
 
+    // ---- Personal patch (not upstream): the `variants` long-press grid popup. ----
+
+    private var _variantsPopover: tribixbite.cleverkeys.popover.VariantsPopoverState? = null
+
+    override fun onVariantsPopoverShow(state: tribixbite.cleverkeys.popover.VariantsPopoverState) {
+        _variantsPopover = state
+        invalidate()
+    }
+
+    override fun onVariantsPopoverUpdate(state: tribixbite.cleverkeys.popover.VariantsPopoverState) {
+        invalidate()
+    }
+
+    override fun onVariantsPopoverDismiss() {
+        _variantsPopover = null
+        invalidate()
+    }
+
     /**
      * Execute a custom short swipe mapping defined by the user.
      * This is called from Pointers when a custom mapping is found for a short swipe gesture.
@@ -2328,6 +2346,39 @@ class Keyboard2View @JvmOverloads constructor(
         _subkeyPopover?.let { popover ->
             if (_subkeyPopoverRenderer.draw(canvas, popover, SubkeyPopoverState.now(), _theme, tc.key)) {
                 postInvalidateOnAnimation()
+            }
+        }
+
+        // Personal patch (not upstream): the `variants` grid popup, on top of everything.
+        _variantsPopover?.let { drawVariantsPopover(canvas, it, tc.key) }
+    }
+
+    /**
+     * Personal patch (not upstream): draws the `variants` long-press grid — a panel of
+     * [state.grid]'s rows×cols directly above the key, the highlighted cell picked out.
+     */
+    private fun drawVariantsPopover(canvas: Canvas, state: tribixbite.cleverkeys.popover.VariantsPopoverState, tcKey: Theme.Computed.Key) {
+        val panelPaint = _previewFillPaint
+        panelPaint.color = _theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey
+        val radius = tcKey.border_radius
+        val pad = radius / 2f
+        _tmpRect.set(state.popupLeft - pad, state.popupTop - pad, state.popupLeft + state.popupWidth + pad, state.popupBottom)
+        canvas.drawRoundRect(_tmpRect, radius, radius, panelPaint)
+
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (r in state.grid.indices) {
+            for (c in state.grid[r].indices) {
+                val rect = state.cellRect(r, c)
+                val selected = r == state.highlightRow && c == state.highlightCol
+                cellPaint.color = if (selected) _theme.colorKeyActivated else _theme.colorKey
+                _tmpRect.set(rect[0] + pad / 2f, rect[1] + pad / 2f, rect[2] - pad / 2f, rect[3] - pad / 2f)
+                canvas.drawRoundRect(_tmpRect, radius * 0.6f, radius * 0.6f, cellPaint)
+                val label = state.grid[r][c]
+                val labelColor = if (selected) _theme.activatedColor else _theme.labelColor
+                val p = tcKey.label_paint(false, labelColor, scaleTextSize(KeyValue.makeStringKey(label), true))
+                val cx = (rect[0] + rect[2]) / 2f
+                val cy = (rect[1] + rect[3]) / 2f
+                canvas.drawText(label, cx, cy - (p.ascent() + p.descent()) / 2f, p)
             }
         }
     }
