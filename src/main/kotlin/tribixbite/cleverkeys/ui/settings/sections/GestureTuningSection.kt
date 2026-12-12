@@ -131,17 +131,39 @@ internal fun SettingsActivity.GestureTuningSection() {
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                 )
 
-                SettingsSwitch(
-                    title = stringResource(R.string.gesture_subkey_popover_title),
-                    description = stringResource(R.string.gesture_subkey_popover_desc),
-                    checked = subkeyPopoverEnabled,
-                    onCheckedChange = {
-                        subkeyPopoverEnabled = it
-                        saveSetting("subkey_popover_enabled", it)
+                // Personal patch (not upstream): one choice instead of the separate
+                // subkey-popover switch here and the key-repeat switch in Input Behavior.
+                SettingsDropdown(
+                    title = stringResource(R.string.gesture_key_hold_action_title),
+                    description = stringResource(R.string.gesture_key_hold_action_desc),
+                    options = listOf(
+                        stringResource(R.string.gesture_key_hold_action_none),
+                        stringResource(R.string.gesture_key_hold_action_repeat),
+                        stringResource(R.string.gesture_key_hold_action_popover),
+                        stringResource(R.string.gesture_key_hold_action_variants),
+                    ),
+                    selectedIndex = when (keyHoldAction) {
+                        "none" -> 0
+                        "repeat" -> 1
+                        "popover" -> 2
+                        "variants" -> 3
+                        else -> 2
+                    },
+                    onSelectionChange = { index ->
+                        keyHoldAction = when (index) {
+                            0 -> "none"
+                            1 -> "repeat"
+                            2 -> "popover"
+                            3 -> "variants"
+                            else -> "popover"
+                        }
+                        subkeyPopoverEnabled = keyHoldAction == "popover"
+                        keyRepeatEnabled = keyHoldAction == "repeat"
+                        saveSetting("key_hold_action", keyHoldAction)
                     }
                 )
 
-                if (subkeyPopoverEnabled) {
+                if (keyHoldAction == "popover") {
                     val neutralRange = SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT.toSliderRange()
                     // 5% steps across the range: (max - min) / 5 - 1 intermediate stops.
                     SettingsSlider(

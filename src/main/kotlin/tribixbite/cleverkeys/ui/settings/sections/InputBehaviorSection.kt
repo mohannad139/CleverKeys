@@ -420,15 +420,10 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     displayValue = "${longPressInterval}ms"
                 )
 
-                SettingsSwitch(
-                    title = stringResource(R.string.input_key_repeat_title),
-                    description = stringResource(R.string.input_key_repeat_desc),
-                    checked = keyRepeatEnabled,
-                    onCheckedChange = {
-                        keyRepeatEnabled = it
-                        saveSetting("keyrepeat_enabled", it)
-                    }
-                )
+                // Personal patch (not upstream): the standalone Key Repeat switch moved into
+                // the single "Key hold action" choice under Settings > Gestures — select
+                // "Key repeat" there instead. keyRepeatEnabled is still kept in sync from that
+                // choice (see GestureTuningSection/Config.kt) for the backspace-only switch below.
 
                 // #81: Only show when key repeat is enabled
                 if (keyRepeatEnabled) {

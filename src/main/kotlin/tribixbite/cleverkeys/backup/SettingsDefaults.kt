@@ -106,6 +106,8 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "longpress_timeout" to PrefValue.IntV(Defaults.LONGPRESS_TIMEOUT),
     "longpress_interval" to PrefValue.IntV(Defaults.LONGPRESS_INTERVAL),
     "keyrepeat_enabled" to PrefValue.Bool(Defaults.KEYREPEAT_ENABLED),
+    // Personal patch (not upstream): the merged "Key hold action" choice.
+    "key_hold_action" to PrefValue.Str(Defaults.KEY_HOLD_ACTION),
     "keyrepeat_backspace_only" to PrefValue.Bool(Defaults.KEYREPEAT_BACKSPACE_ONLY),
     "lock_double_tap" to PrefValue.Bool(Defaults.DOUBLE_TAP_LOCK_SHIFT),
     "autocapitalisation" to PrefValue.Bool(Defaults.AUTOCAPITALISATION),

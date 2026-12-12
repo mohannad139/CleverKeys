@@ -109,6 +109,8 @@ object SettingsResetPolicy {
         put("vibrate_duration", Defaults.VIBRATE_DURATION)
         put("longpress_timeout", Defaults.LONGPRESS_TIMEOUT)
         put("keyrepeat_enabled", Defaults.KEYREPEAT_ENABLED)
+        // Personal patch (not upstream): the merged "Key hold action" setting.
+        put("key_hold_action", Defaults.KEY_HOLD_ACTION)
         put("autocapitalisation", Defaults.AUTOCAPITALISATION)
         put("autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)
         put("double_space_to_period", Defaults.DOUBLE_SPACE_TO_PERIOD)

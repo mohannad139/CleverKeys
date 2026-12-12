@@ -127,6 +127,9 @@ object Defaults {
     const val LONGPRESS_TIMEOUT = 600
     const val LONGPRESS_INTERVAL = 25
     const val KEYREPEAT_ENABLED = true
+    // Personal patch (not upstream): the merged "Key hold action" choice (nothing/repeat/
+    // popover/variants) that keyrepeat_enabled and subkey_popover_enabled are now derived from.
+    const val KEY_HOLD_ACTION = "popover"
     // 2026-05-15: changed default to true — letter auto-repeat is rarely
     // useful and frequently surprising; modern keyboards (Gboard, SwiftKey)
     // don't repeat letters on long-press. #81: backspace + nav keys still repeat.
@@ -1627,7 +1630,9 @@ class Config private constructor(
         longPressTimeout = safeGetInt(_prefs, "longpress_timeout", Defaults.LONGPRESS_TIMEOUT).toLong()
         longPressInterval = safeGetInt(_prefs, "longpress_interval", Defaults.LONGPRESS_INTERVAL)
             .coerceIn(SettingsRanges.LONGPRESS_INTERVAL.first, SettingsRanges.LONGPRESS_INTERVAL.last).toLong()
-        keyrepeat_enabled = safeGetBoolean(_prefs, "keyrepeat_enabled", Defaults.KEYREPEAT_ENABLED)
+        // Personal patch (not upstream): keyrepeat_enabled is now derived from the merged
+        // "Key hold action" choice instead of its own independent stored boolean.
+        keyrepeat_enabled = safeGetString(_prefs, "key_hold_action", Defaults.KEY_HOLD_ACTION) == "repeat"
         keyrepeat_backspace_only = safeGetBoolean(_prefs, "keyrepeat_backspace_only", Defaults.KEYREPEAT_BACKSPACE_ONLY)
 
         // Screen dimensions for percentage calculations: the stable display size (ScreenSize),
@@ -1818,7 +1823,9 @@ class Config private constructor(
             safeGetBoolean(_prefs, "short_swipes_only", Defaults.SHORT_SWIPES_ONLY)
         if (short_swipes_only) swipe_typing_enabled = false
 
-        subkey_popover_enabled = safeGetBoolean(_prefs, "subkey_popover_enabled", Defaults.SUBKEY_POPOVER_ENABLED)
+        // Personal patch (not upstream): subkey_popover_enabled is now derived from the merged
+        // "Key hold action" choice instead of its own independent stored boolean.
+        subkey_popover_enabled = safeGetString(_prefs, "key_hold_action", Defaults.KEY_HOLD_ACTION) == "popover"
         subkey_popover_neutral_width = safeGetIntIn(_prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH,
             SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         subkey_popover_neutral_height = safeGetIntIn(_prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT,

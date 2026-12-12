@@ -121,6 +121,10 @@ internal fun SettingsActivity.handlePreferenceChanged(sharedPreferences: SharedP
             "keyrepeat_enabled" -> {
                 keyRepeatEnabled = prefs.getSafeBoolean(key, Defaults.KEYREPEAT_ENABLED)
             }
+            // Personal patch (not upstream): the merged "Key hold action" setting.
+            "key_hold_action" -> {
+                keyHoldAction = prefs.getSafeString(key, Defaults.KEY_HOLD_ACTION)
+            }
             // Visual customization settings
             "label_brightness" -> {
                 labelBrightness = prefs.getSafeInt(key, Defaults.LABEL_BRIGHTNESS)
@@ -411,7 +415,11 @@ internal fun SettingsActivity.loadCurrentSettings() {
         // Long press settings
         longPressTimeout = prefs.getSafeInt("longpress_timeout", Defaults.LONGPRESS_TIMEOUT)
         longPressInterval = prefs.getSafeInt("longpress_interval", Defaults.LONGPRESS_INTERVAL)
-        keyRepeatEnabled = prefs.getSafeBoolean("keyrepeat_enabled", Defaults.KEYREPEAT_ENABLED)
+        // Personal patch (not upstream): keyRepeatEnabled/subkeyPopoverEnabled are now derived
+        // from the merged "Key hold action" choice (loaded just below as keyHoldAction) instead
+        // of their own, no-longer-written raw prefs — kept in sync here for any other UI code
+        // (e.g. the backspace-only switch below) that still reads them directly.
+        keyRepeatEnabled = prefs.getSafeString("key_hold_action", Defaults.KEY_HOLD_ACTION) == "repeat"
         keyRepeatBackspaceOnly = prefs.getSafeBoolean("keyrepeat_backspace_only", Defaults.KEYREPEAT_BACKSPACE_ONLY)
 
         // Behavior settings
@@ -541,7 +549,10 @@ internal fun SettingsActivity.loadCurrentSettings() {
         shortSwipesOnly = prefs.getSafeBoolean("short_swipes_only", Defaults.SHORT_SWIPES_ONLY)
 
         // Subkey popover settings
-        subkeyPopoverEnabled = prefs.getSafeBoolean("subkey_popover_enabled", Defaults.SUBKEY_POPOVER_ENABLED)
+        // Personal patch (not upstream): the merged "Key hold action" setting — load it first,
+        // then derive the two legacy booleans from it (see the keyRepeatEnabled comment above).
+        keyHoldAction = prefs.getSafeString("key_hold_action", Defaults.KEY_HOLD_ACTION)
+        subkeyPopoverEnabled = keyHoldAction == "popover"
         subkeyPopoverNeutralWidth = Config.safeGetIntIn(prefs, "subkey_popover_neutral_width", Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH,
             SettingsRanges.SUBKEY_POPOVER_NEUTRAL_PERCENT)
         subkeyPopoverNeutralHeight = Config.safeGetIntIn(prefs, "subkey_popover_neutral_height", Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT,

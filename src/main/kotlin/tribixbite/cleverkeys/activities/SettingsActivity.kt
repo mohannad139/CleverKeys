@@ -575,6 +575,11 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
 
     // Subkey popover (hold-then-select) settings
     internal var subkeyPopoverEnabled by mutableStateOf(Defaults.SUBKEY_POPOVER_ENABLED)
+    // Personal patch (not upstream): the merged "Key hold action" choice — "none" / "repeat" /
+    // "popover" / "variants" — that keyrepeat_enabled and subkey_popover_enabled are now
+    // derived from (see Config.kt). Those two still exist and are still loaded/shown in this
+    // UI for any other code that reads them, but this is the one control the person edits.
+    internal var keyHoldAction by mutableStateOf(Defaults.KEY_HOLD_ACTION)
     internal var subkeyPopoverNeutralWidth by mutableIntStateOf(Defaults.SUBKEY_POPOVER_NEUTRAL_WIDTH)
     internal var subkeyPopoverNeutralHeight by mutableIntStateOf(Defaults.SUBKEY_POPOVER_NEUTRAL_HEIGHT)
 

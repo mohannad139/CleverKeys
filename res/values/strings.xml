@@ -1243,6 +1243,14 @@
     <string name="gesture_short_gestures_header">Short Gestures</string>
     <string name="gesture_open_calibration">📐 Open Calibration Tool</string>
     <!-- Subkey popover (hold-then-select), docs/specs/subkey-popover.md -->
+    <!-- Personal patch (not upstream): merges subkey_popover_enabled and keyrepeat_enabled
+         into one choice. -->
+    <string name="gesture_key_hold_action_title">Key hold action</string>
+    <string name="gesture_key_hold_action_desc">What holding down a letter key does. Replaces the separate Subkey popover and Key Repeat switches below — only one action can happen per hold.</string>
+    <string name="gesture_key_hold_action_none">Nothing</string>
+    <string name="gesture_key_hold_action_repeat">Key repeat</string>
+    <string name="gesture_key_hold_action_popover">Subkey popover</string>
+    <string name="gesture_key_hold_action_variants">Variants</string>
     <string name="gesture_subkey_popover_header">Hold for Subkeys</string>
     <string name="gesture_subkey_popover_title">Subkey popover on hold</string>
     <string name="gesture_subkey_popover_desc">Hold a key to show its subkeys around your finger. Slide to one and let go to type it, or let go in the middle to cancel. Pick an empty slot to assign it; rest on a subkey for 3 seconds to edit it. Replaces key repeat on letter keys. While Double Tap to Lock is on, holding Shift, Ctrl, Fn, Alt or Meta shows their subkeys too, instead of locking them.</string>
