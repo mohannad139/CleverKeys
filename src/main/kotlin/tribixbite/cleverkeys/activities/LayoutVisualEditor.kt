@@ -8,7 +8,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,8 +59,8 @@ fun LayoutVisualEditor(
             val row = if (rowIndex in counts.indices) rowIndex else -1
             val key = if (row >= 0 && keyIndex in 0 until counts[row]) keyIndex else -1
             when {
-                row < 0 -> RowsList(counts, mains) { rowIndex = it; keyIndex = -1 }
-                key < 0 -> KeysList(row, mains[row], onBack = { rowIndex = -1 }) { keyIndex = it }
+                row < 0 -> RowsList(xml, counts, mains, onXmlChange) { rowIndex = it; keyIndex = -1 }
+                key < 0 -> KeysList(xml, row, mains[row], onXmlChange, onBack = { rowIndex = -1 }) { keyIndex = it }
                 else -> KeyDetail(xml, row, key, onBack = { keyIndex = -1 }, onXmlChange = onXmlChange)
             }
         }
@@ -66,55 +68,189 @@ fun LayoutVisualEditor(
 }
 
 @Composable
-private fun RowsList(counts: List<Int>, mains: List<List<String?>>, onOpen: (Int) -> Unit) {
-    Text(
-        text = stringResource(R.string.layout_visual_rows_title),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
+private fun RowsList(
+    xml: String,
+    counts: List<Int>,
+    mains: List<List<String?>>,
+    onXmlChange: (String) -> Unit,
+    onOpen: (Int) -> Unit,
+) {
+    var adding by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.layout_visual_rows_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { adding = true }) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.layout_visual_add_row))
+        }
+    }
     LazyColumn(modifier = Modifier.fillMaxWidth()) {
         itemsIndexed(counts) { i, n ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(i) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(stringResource(R.string.layout_visual_row_title, i + 1), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(R.string.layout_visual_row_summary, n, mains[i].joinToString(" ") { it ?: "·" }),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpen(i) }
+                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+                ) {
+                    Text(stringResource(R.string.layout_visual_row_title, i + 1), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(R.string.layout_visual_row_summary, n, mains[i].joinToString(" ") { it ?: "·" }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ItemMenu(
+                    listOf(
+                        MenuAction(stringResource(R.string.layout_visual_move_up), i > 0) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveRow(xml, i, -1) }
+                        },
+                        MenuAction(stringResource(R.string.layout_visual_move_down), i < counts.size - 1) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveRow(xml, i, 1) }
+                        },
+                        MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateRow(xml, i) }
+                        },
+                        // A layout needs at least one row.
+                        MenuAction(stringResource(R.string.layout_visual_delete), counts.size > 1) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.deleteRow(xml, i) }
+                        },
+                    )
+                )
+            }
+        }
+    }
+    if (adding) {
+        ValueEditDialog(
+            title = stringResource(R.string.layout_visual_new_row_title),
+            initial = "",
+            problemOf = { keyDefinitionProblem(it) },
+            describe = true,
+            allowClear = false,
+            onDismiss = { adding = false },
+            onSave = { value ->
+                adding = false
+                if (value != null) tryEdit(onXmlChange) { LayoutSubkeyXml.insertRow(xml, counts.size, value) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun KeysList(
+    xml: String,
+    row: Int,
+    mains: List<String?>,
+    onXmlChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onOpen: (Int) -> Unit,
+) {
+    var adding by remember { mutableStateOf(false) }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.weight(1f)) {
+            BackHeader(stringResource(R.string.layout_visual_row_title, row + 1), onBack)
+        }
+        TextButton(onClick = { adding = true }, modifier = Modifier.padding(end = 8.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.layout_visual_add_key))
+        }
+    }
+    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+        itemsIndexed(mains) { j, main ->
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpen(j) }
+                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+                ) {
+                    Text(stringResource(R.string.layout_visual_key_title, j + 1), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = main ?: stringResource(R.string.layout_visual_not_set),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ItemMenu(
+                    listOf(
+                        MenuAction(stringResource(R.string.layout_visual_move_left), j > 0) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveKey(xml, row, j, -1) }
+                        },
+                        MenuAction(stringResource(R.string.layout_visual_move_right), j < mains.size - 1) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveKey(xml, row, j, 1) }
+                        },
+                        MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateKey(xml, row, j) }
+                        },
+                        // A row needs at least one key (delete the row itself instead).
+                        MenuAction(stringResource(R.string.layout_visual_delete), mains.size > 1) {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.deleteKey(xml, row, j) }
+                        },
+                    )
+                )
+            }
+        }
+    }
+    if (adding) {
+        ValueEditDialog(
+            title = stringResource(R.string.layout_visual_new_key_title),
+            initial = "",
+            problemOf = { keyDefinitionProblem(it) },
+            describe = true,
+            allowClear = false,
+            onDismiss = { adding = false },
+            onSave = { value ->
+                adding = false
+                if (value != null) tryEdit(onXmlChange) { LayoutSubkeyXml.insertKey(xml, row, mains.size, value) }
+            },
+        )
+    }
+}
+
+private class MenuAction(val label: String, val enabled: Boolean, val run: () -> Unit)
+
+/** The three-dot menu of a row or key. */
+@Composable
+private fun ItemMenu(actions: List<MenuAction>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.layout_visual_menu))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            actions.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label) },
+                    enabled = action.enabled,
+                    onClick = {
+                        open = false
+                        action.run()
+                    },
                 )
             }
         }
     }
 }
 
-@Composable
-private fun KeysList(row: Int, mains: List<String?>, onBack: () -> Unit, onOpen: (Int) -> Unit) {
-    BackHeader(stringResource(R.string.layout_visual_row_title, row + 1), onBack)
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-        itemsIndexed(mains) { j, main ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpen(j) }
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(stringResource(R.string.layout_visual_key_title, j + 1), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = main ?: stringResource(R.string.layout_visual_not_set),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+/** Apply a text edit; one that no longer fits the XML (it changed under us) is dropped. */
+private fun tryEdit(onXmlChange: (String) -> Unit, op: () -> String) {
+    try {
+        onXmlChange(op())
+    } catch (e: IllegalArgumentException) {
+        // The XML tab shows what is wrong with the text.
     }
 }
 
@@ -254,6 +390,7 @@ private fun ValueEditDialog(
     describe: Boolean,
     onDismiss: () -> Unit,
     onSave: (String?) -> Unit,
+    allowClear: Boolean = true,
 ) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(initial) }
@@ -289,7 +426,9 @@ private fun ValueEditDialog(
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.layout_visual_clear)) }
+                if (allowClear) {
+                    TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.layout_visual_clear)) }
+                }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
             }
         },

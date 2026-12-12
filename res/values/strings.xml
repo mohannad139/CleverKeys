@@ -3225,5 +3225,16 @@
     <string name="layout_visual_other_attrs">Other attributes</string>
     <string name="layout_visual_value_label">Value</string>
     <string name="layout_visual_value_hint">A key name (cursor_left_char), a character, or a definition such as :str symbol=\'x\':\'text\'</string>
+    <string name="layout_visual_add_row">Add row</string>
+    <string name="layout_visual_add_key">Add key</string>
+    <string name="layout_visual_menu">Actions</string>
+    <string name="layout_visual_move_up">Move up</string>
+    <string name="layout_visual_move_down">Move down</string>
+    <string name="layout_visual_move_left">Move left</string>
+    <string name="layout_visual_move_right">Move right</string>
+    <string name="layout_visual_duplicate">Duplicate</string>
+    <string name="layout_visual_delete">Delete</string>
+    <string name="layout_visual_new_row_title">New row</string>
+    <string name="layout_visual_new_key_title">New key</string>
     <string name="layout_visual_bad_number">Enter a number greater than 0</string>
 </resources>

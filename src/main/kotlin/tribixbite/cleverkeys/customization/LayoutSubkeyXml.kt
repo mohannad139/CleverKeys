@@ -94,6 +94,197 @@ object LayoutSubkeyXml {
     /** Number of `<row>` children of the root of [xml]. */
     fun rowCount(xml: String): Int = structure(xml).keys.size
 
+    // --- structural edits: add, duplicate, delete and move keys and rows -------------------------
+    //
+    // Same rule as the attribute edits above: only the affected element (and the blank space around
+    // it) changes, so comments and the file's own formatting survive. An element that sits alone on
+    // its lines is inserted / removed as whole lines, with the neighbour's indentation.
+
+    /** [index] is where the new key goes in the row (0 = first, the key count = last). */
+    fun insertKey(xml: String, rowIndex: Int, index: Int, mainValue: String): String {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        require(index in 0..row.keys.size) { "No position $index in row $rowIndex" }
+        val text = newKeyXml(mainValue)
+        return when {
+            row.keys.isEmpty() -> insertIntoEmptyRow(xml, row, text)
+            index < row.keys.size -> insertNear(xml, row.keys[index], text, after = false)
+            else -> insertNear(xml, row.keys.last(), text, after = true)
+        }
+    }
+
+    /** A copy of key ([rowIndex], [keyIndex]) right after it. */
+    fun duplicateKey(xml: String, rowIndex: Int, keyIndex: Int): String {
+        val key = keySpan(xml, rowIndex, keyIndex)
+        return insertNear(xml, key, xml.substring(key.start, key.end), after = true)
+    }
+
+    fun deleteKey(xml: String, rowIndex: Int, keyIndex: Int): String =
+        deleteElement(xml, keySpan(xml, rowIndex, keyIndex))
+
+    /** Swap key ([rowIndex], [keyIndex]) with its neighbour [delta] places away (-1 earlier, +1 later). */
+    fun moveKey(xml: String, rowIndex: Int, keyIndex: Int, delta: Int): String {
+        val keys = (rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")).keys
+        require(keyIndex in keys.indices && keyIndex + delta in keys.indices) { "Cannot move key $keyIndex by $delta" }
+        return swap(xml, keys[keyIndex], keys[keyIndex + delta])
+    }
+
+    /** A new row holding one key, at [index] (0 = first, the row count = last). */
+    fun insertRow(xml: String, index: Int, mainValue: String): String {
+        val rows = rowSpans(xml)
+        require(index in 0..rows.size) { "No position $index among ${rows.size} rows" }
+        val nl = newline(xml)
+        val key = newKeyXml(mainValue)
+        if (rows.isEmpty()) {
+            val close = xml.lastIndexOf("</")
+            require(close >= 0) { "No root element" }
+            return xml.substring(0, close) + "  <row>" + nl + "    " + key + nl + "  </row>" + nl + xml.substring(close)
+        }
+        val neighbour = if (index < rows.size) rows[index].span else rows.last().span
+        val lines = ownLines(xml, neighbour)
+        val indent = if (lines != null) xml.substring(lines[0], neighbour.start) else ""
+        val text = "<row>" + nl + indent + "  " + key + nl + indent + "</row>"
+        return insertNear(xml, neighbour, text, after = index >= rows.size)
+    }
+
+    /** A copy of row [rowIndex] right after it. */
+    fun duplicateRow(xml: String, rowIndex: Int): String {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        return insertNear(xml, row.span, xml.substring(row.span.start, row.span.end), after = true)
+    }
+
+    fun deleteRow(xml: String, rowIndex: Int): String {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        return deleteElement(xml, row.span)
+    }
+
+    /** Swap row [rowIndex] with its neighbour [delta] places away (-1 up, +1 down). */
+    fun moveRow(xml: String, rowIndex: Int, delta: Int): String {
+        val rows = rowSpans(xml)
+        require(rowIndex in rows.indices && rowIndex + delta in rows.indices) { "Cannot move row $rowIndex by $delta" }
+        return swap(xml, rows[rowIndex].span, rows[rowIndex + delta].span)
+    }
+
+    /** A whole element in the text: [start] at its `<`, [end] just past its end tag (or its `/>`). */
+    private class Span(val start: Int, var end: Int)
+
+    private class RowSpans(val span: Span, val selfClosing: Boolean, val startTagEnd: Int, val keys: MutableList<Span>)
+
+    /** Like [structure], but with the extent of each whole `<row>` and `<key>` element. */
+    private fun rowSpans(xml: String): List<RowSpans> {
+        val rows = ArrayList<RowSpans>()
+        val stack = ArrayList<String>()
+        val open = ArrayList<Span?>()
+        var i = 0
+        while (true) {
+            i = xml.indexOf('<', i)
+            if (i < 0) break
+            when {
+                xml.startsWith("<!--", i) -> i = skipPast(xml, i, "-->")
+                xml.startsWith("<![CDATA[", i) -> i = skipPast(xml, i, "]]>")
+                xml.startsWith("<?", i) -> i = skipPast(xml, i, "?>")
+                xml.startsWith("<!", i) -> i = skipPast(xml, i, ">")
+                xml.startsWith("</", i) -> {
+                    val end = tagEnd(xml, i)
+                    if (stack.isNotEmpty()) {
+                        stack.removeAt(stack.size - 1)
+                        open.removeAt(open.size - 1)?.end = end
+                    }
+                    i = end
+                }
+                else -> {
+                    val end = tagEnd(xml, i)
+                    val name = tagName(xml, i + 1)
+                    val selfClosing = xml[end - 2] == '/'
+                    var span: Span? = null
+                    when {
+                        stack.size == 1 && name == "row" -> {
+                            span = Span(i, end)
+                            rows.add(RowSpans(span, selfClosing, end, ArrayList()))
+                        }
+                        stack.size == 2 && name == "key" && stack[1] == "row" -> {
+                            span = Span(i, end)
+                            rows.last().keys.add(span)
+                        }
+                    }
+                    if (!selfClosing) {
+                        stack.add(name)
+                        open.add(span)
+                    }
+                    i = end
+                }
+            }
+        }
+        require(stack.isEmpty()) { "Unclosed element <${stack.last()}>" }
+        return rows
+    }
+
+    private fun keySpan(xml: String, rowIndex: Int, keyIndex: Int): Span =
+        rowSpans(xml).getOrNull(rowIndex)?.keys?.getOrNull(keyIndex)
+            ?: throw IllegalArgumentException("No key $keyIndex in row $rowIndex")
+
+    private fun newKeyXml(mainValue: String) = "<key c=\"${escape(mainValue)}\"/>"
+
+    private fun newline(xml: String) = if ("\r\n" in xml) "\r\n" else "\n"
+
+    /**
+     * `[lineStart, lineEnd]` when [s] is alone on its line(s) — only blanks before it on the first
+     * line and after it on the last — where lineEnd is just past that line's newline; else null.
+     */
+    private fun ownLines(xml: String, s: Span): IntArray? {
+        var from = s.start
+        while (from > 0 && (xml[from - 1] == ' ' || xml[from - 1] == '\t')) from--
+        if (from > 0 && xml[from - 1] != '\n') return null
+        var to = s.end
+        while (to < xml.length && (xml[to] == ' ' || xml[to] == '\t' || xml[to] == '\r')) to++
+        if (to < xml.length && xml[to] != '\n') return null
+        return intArrayOf(from, if (to < xml.length) to + 1 else to)
+    }
+
+    /** Insert [text] (one element) before or after [near], on its own line when [near] has one. */
+    private fun insertNear(xml: String, near: Span, text: String, after: Boolean): String {
+        val lines = ownLines(xml, near)
+        if (lines != null) {
+            val indent = xml.substring(lines[0], near.start)
+            val at = if (after) lines[1] else lines[0]
+            return xml.substring(0, at) + indent + text + newline(xml) + xml.substring(at)
+        }
+        return if (after) {
+            xml.substring(0, near.end) + " " + text + xml.substring(near.end)
+        } else {
+            xml.substring(0, near.start) + text + " " + xml.substring(near.start)
+        }
+    }
+
+    /** Put [text] into a `<row>` that has no keys yet, expanding a self-closing `<row/>` if needed. */
+    private fun insertIntoEmptyRow(xml: String, row: RowSpans, text: String): String {
+        val nl = newline(xml)
+        val lines = ownLines(xml, row.span)
+        val indent = if (lines != null) xml.substring(lines[0], row.span.start) else ""
+        if (row.selfClosing) {
+            val open = xml.substring(row.span.start, row.span.end).removeSuffix("/>").trimEnd() + ">"
+            val expanded = open + nl + indent + "  " + text + nl + indent + "</row>"
+            return xml.substring(0, row.span.start) + expanded + xml.substring(row.span.end)
+        }
+        val at = row.startTagEnd
+        return xml.substring(0, at) + nl + indent + "  " + text + xml.substring(at)
+    }
+
+    /** [xml] without [s]: its whole lines when it has them, else it and the blanks before it. */
+    private fun deleteElement(xml: String, s: Span): String {
+        val lines = ownLines(xml, s)
+        if (lines != null) return xml.substring(0, lines[0]) + xml.substring(lines[1])
+        var from = s.start
+        while (from > 0 && (xml[from - 1] == ' ' || xml[from - 1] == '\t')) from--
+        return xml.substring(0, from) + xml.substring(s.end)
+    }
+
+    /** Exchange two elements, keeping whatever (blanks, comments) lies between them in place. */
+    private fun swap(xml: String, x: Span, y: Span): String {
+        val (a, b) = if (x.start < y.start) x to y else y to x
+        return xml.substring(0, a.start) + xml.substring(b.start, b.end) +
+            xml.substring(a.end, b.start) + xml.substring(a.start, a.end) + xml.substring(b.end)
+    }
+
     /** Apply [edit] to the start-tag text of key ([rowIndex], [keyIndex]), leaving the rest of [xml] untouched. */
     private fun editKeyTag(xml: String, rowIndex: Int, keyIndex: Int, edit: (String) -> String): String {
         val tag = structure(xml).keys.getOrNull(rowIndex)?.getOrNull(keyIndex)

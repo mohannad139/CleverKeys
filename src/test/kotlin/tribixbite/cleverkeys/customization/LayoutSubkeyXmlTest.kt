@@ -131,4 +131,84 @@ class LayoutSubkeyXmlTest {
         assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.setMain(xml, 9, 0, "x") }
         assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.keyAttributes(xml, 0, 9) }
     }
+
+    // --- structural edits (insert / duplicate / delete / move keys and rows) ---
+
+    private val grid = """<?xml version="1.0" encoding="utf-8"?>
+<keyboard name="T">
+  <row>
+    <key c="a"/>
+    <!-- between -->
+    <key c="b" width="2"/>
+    <key c="c"/>
+  </row>
+  <row>
+    <key c="d"/>
+  </row>
+</keyboard>
+"""
+
+    private fun mains(x: String) = LayoutSubkeyXml.mainValues(x).map { row -> row.map { it ?: "-" } }
+
+    @Test
+    fun deletingAKeyRemovesItsWholeLineAndKeepsComments() {
+        val out = LayoutSubkeyXml.deleteKey(grid, 0, 1)
+        assertThat(mains(out)).containsExactly(listOf("a", "c"), listOf("d")).inOrder()
+        assertThat(out).contains("    <!-- between -->\n    <key c=\"c\"/>")
+        assertThat(out).doesNotContain("\n\n")
+    }
+
+    @Test
+    fun insertingAKeyUsesTheNeighboursIndentation() {
+        val middle = LayoutSubkeyXml.insertKey(grid, 0, 1, "X")
+        assertThat(mains(middle)[0]).containsExactly("a", "X", "b", "c").inOrder()
+        assertThat(middle).contains("    <key c=\"X\"/>\n    <key c=\"b\"")
+        val last = LayoutSubkeyXml.insertKey(grid, 0, 3, "Z")
+        assertThat(last).contains("    <key c=\"c\"/>\n    <key c=\"Z\"/>\n  </row>")
+    }
+
+    @Test
+    fun duplicatingAKeyKeepsItsAttributes() {
+        val out = LayoutSubkeyXml.duplicateKey(grid, 0, 1)
+        assertThat(mains(out)[0]).containsExactly("a", "b", "b", "c").inOrder()
+        assertThat(LayoutSubkeyXml.keyAttributes(out, 0, 2)["width"]).isEqualTo("2")
+    }
+
+    @Test
+    fun movingAKeySwapsItWithItsNeighbour() {
+        assertThat(mains(LayoutSubkeyXml.moveKey(grid, 0, 0, 1))[0]).containsExactly("b", "a", "c").inOrder()
+        assertThat(mains(LayoutSubkeyXml.moveKey(grid, 0, 2, -1))[0]).containsExactly("a", "c", "b").inOrder()
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.moveKey(grid, 0, 0, -1) }
+    }
+
+    @Test
+    fun rowsCanBeInsertedDuplicatedMovedAndDeleted() {
+        val inserted = LayoutSubkeyXml.insertRow(grid, 1, "N")
+        assertThat(mains(inserted)).containsExactly(listOf("a", "b", "c"), listOf("N"), listOf("d")).inOrder()
+        assertThat(inserted).contains("  <row>\n    <key c=\"N\"/>\n  </row>\n  <row>")
+        assertThat(mains(LayoutSubkeyXml.duplicateRow(grid, 1))).hasSize(3)
+        assertThat(mains(LayoutSubkeyXml.moveRow(grid, 0, 1))[0]).containsExactly("d")
+        assertThat(mains(LayoutSubkeyXml.deleteRow(grid, 0))).containsExactly(listOf("d"))
+    }
+
+    @Test
+    fun editsWorkOnOneLineLayoutsAndEmptyRows() {
+        val inline = "<keyboard><row><key c=\"a\"/><key c=\"b\"/></row></keyboard>"
+        assertThat(mains(LayoutSubkeyXml.insertKey(inline, 0, 1, "X"))[0]).containsExactly("a", "X", "b").inOrder()
+        assertThat(mains(LayoutSubkeyXml.deleteKey(inline, 0, 0))[0]).containsExactly("b")
+        val empty = "<keyboard>\n  <row/>\n</keyboard>\n"
+        assertThat(mains(LayoutSubkeyXml.insertKey(empty, 0, 0, "q"))[0]).containsExactly("q")
+    }
+
+    @Test
+    fun structuralEditsKeepWindowsLineEndings() {
+        val crlf = grid.replace("\n", "\r\n")
+        for (out in listOf(
+            LayoutSubkeyXml.deleteKey(crlf, 0, 1),
+            LayoutSubkeyXml.insertKey(crlf, 0, 1, "X"),
+            LayoutSubkeyXml.insertRow(crlf, 1, "N"),
+        )) {
+            assertThat(out.replace("\r\n", "")).doesNotContain("\n")
+        }
+    }
 }
