@@ -483,7 +483,7 @@ class KeyboardData private constructor(
                 else
                     null
             }
-            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.style)
+            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.style, k.variants)
         }
     }
 
