@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -308,6 +310,42 @@ fun ShortSwipeCustomizationScreenV4(onBack: () -> Unit) {
                     .background(Color.Transparent),
                 textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp)
             )
+
+            // Personal patch (not upstream): list every saved customization, so it is clear what
+            // "Reset all" removes. The count in the card above is mappings.size; before this the
+            // screen showed no list at all (a key's mappings only appeared after tapping that key).
+            if (mappings.isNotEmpty()) {
+                val sortedMappings = remember(mappings) {
+                    mappings.sortedWith(compareBy({ it.keyCode }, { it.direction.ordinal }))
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .padding(horizontal = 16.dp)
+                ) {
+                    items(sortedMappings, key = { it.toStorageKey() }) { m ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = ShortSwipeKeyCodes.displayName(m.keyCode, null, context::getString) +
+                                    "  " + stringResource(m.direction.displayNameRes) +
+                                    "  →  " + ShortSwipeAccessibilityActions.describeMapping(m, context::getString),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = {
+                                scope.launch { manager.removeMapping(m.keyCode, m.direction) }
+                            }) {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                            }
+                        }
+                    }
+                }
+            }
 
             // Instruction area (takes remaining space above keyboard)
             Box(
