@@ -1,9 +1,12 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -32,7 +35,12 @@ import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyValueParser
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.a11y.KeyLabels
+import tribixbite.cleverkeys.customization.CommandPaletteDialog
+import tribixbite.cleverkeys.customization.KeyDefinitionParts
+import tribixbite.cleverkeys.customization.KeyDefinitionText
 import tribixbite.cleverkeys.customization.LayoutSubkeyXml
+import tribixbite.cleverkeys.customization.ShortSwipeMapping
+import tribixbite.cleverkeys.customization.XmlAttributeMapper
 import tribixbite.cleverkeys.customization.SwipeDirection
 
 /**
@@ -486,13 +494,27 @@ private fun ValueEditDialog(
 ) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(initial) }
+    var palette by remember { mutableStateOf(false) }
     val problem = problemOf(text)
     val description = if (describe && problem == null && text.isNotBlank()) describeKeyValue(text, context) else null
+    // The detail fields are a view of [text]: edits write the whole definition back into it.
+    val parts = remember(text, describe) { if (describe) KeyDefinitionText.parse(text) else null }
+    // A plain text key can be turned into the detailed form (label, flags …); a command name cannot.
+    val asDetailed = remember(text, describe) {
+        if (describe && text.isNotEmpty() && !text.contains(':') && KeyValue.getSpecialKeyByName(text) == null) {
+            KeyDefinitionText.fromText(text)
+        } else {
+            null
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -508,6 +530,18 @@ private fun ValueEditDialog(
                 )
                 if (description != null && description != text) {
                     Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (describe) {
+                    if (parts != null) {
+                        DefinitionFields(parts) { text = KeyDefinitionText.format(it) }
+                    } else if (asDetailed != null) {
+                        TextButton(onClick = { text = KeyDefinitionText.format(asDetailed) }) {
+                            Text(stringResource(R.string.layout_visual_add_options))
+                        }
+                    }
+                    TextButton(onClick = { palette = true }) {
+                        Text(stringResource(R.string.layout_visual_pick_command))
+                    }
                 }
             }
         },
@@ -525,6 +559,121 @@ private fun ValueEditDialog(
             }
         },
     )
+    if (palette) {
+        CommandPaletteDialog(
+            onDismiss = { palette = false },
+            onMappingSelected = { selection ->
+                palette = false
+                val value = try {
+                    XmlAttributeMapper.layoutValue(
+                        ShortSwipeMapping(
+                            keyCode = "layout_editor",
+                            direction = SwipeDirection.N,
+                            displayText = selection.displayLabel,
+                            actionType = selection.actionType,
+                            actionValue = selection.actionValue,
+                            useKeyFont = selection.useKeyFont,
+                        )
+                    )
+                } catch (e: IllegalArgumentException) {
+                    null
+                }
+                if (value != null) {
+                    text = value
+                } else {
+                    Toast.makeText(context, R.string.layout_visual_not_layout, Toast.LENGTH_LONG).show()
+                }
+            },
+        )
+    }
+}
+
+/** What a key shows, what it does and its options, as fields; every edit is reported as new [KeyDefinitionParts]. */
+@Composable
+private fun DefinitionFields(parts: KeyDefinitionParts, onChange: (KeyDefinitionParts) -> Unit) {
+    val isKindSyntax = parts.syntax == KeyDefinitionParts.Syntax.KIND
+    val kinds = if (isKindSyntax) KeyDefinitionText.KIND_KINDS else KeyDefinitionText.LABELED_KINDS
+    Text(
+        stringResource(R.string.layout_visual_details),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    var kindMenu by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { kindMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.layout_visual_kind) + ": " + stringResource(kindLabelRes(parts.kind)))
+        }
+        DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+            kinds.forEach { kind ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(kindLabelRes(kind))) },
+                    onClick = {
+                        kindMenu = false
+                        onChange(parts.copy(kind = kind))
+                    },
+                )
+            }
+        }
+    }
+    // A display-only key shows its text and has no separate label.
+    if (!(isKindSyntax && parts.kind == "display")) {
+        OutlinedTextField(
+            value = parts.symbol,
+            onValueChange = { onChange(parts.copy(symbol = it)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(R.string.layout_visual_field_symbol)) },
+        )
+    }
+    OutlinedTextField(
+        value = parts.payload,
+        onValueChange = { onChange(parts.copy(payload = it)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(payloadLabelRes(parts.kind))) },
+    )
+    if (isKindSyntax) {
+        KeyDefinitionText.KNOWN_FLAGS.forEach { flag ->
+            val on = flag in parts.flags
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onChange(parts.copy(flags = KeyDefinitionText.withFlag(parts.flags, flag, !on))) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = on, onCheckedChange = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(flagLabelRes(flag)), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+private fun kindLabelRes(kind: String): Int = when (kind) {
+    "str", "text" -> R.string.layout_visual_kind_text
+    "char" -> R.string.layout_visual_kind_char
+    "keyevent" -> R.string.layout_visual_kind_keyevent
+    "template" -> R.string.layout_visual_kind_template
+    "timestamp" -> R.string.layout_visual_kind_timestamp
+    "display" -> R.string.layout_visual_kind_display
+    else -> R.string.layout_visual_kind_name
+}
+
+private fun payloadLabelRes(kind: String): Int = when (kind) {
+    "str", "text" -> R.string.layout_visual_field_text
+    "char" -> R.string.layout_visual_field_char
+    "keyevent" -> R.string.layout_visual_field_keycode
+    "template" -> R.string.layout_visual_field_template
+    "timestamp" -> R.string.layout_visual_field_pattern
+    "display" -> R.string.layout_visual_field_display
+    else -> R.string.layout_visual_field_name
+}
+
+private fun flagLabelRes(flag: String): Int = when (flag) {
+    "dim" -> R.string.layout_visual_flag_dim
+    "small" -> R.string.layout_visual_flag_small
+    "hidden" -> R.string.layout_visual_flag_hidden
+    "force_repeat" -> R.string.layout_visual_flag_force_repeat
+    else -> R.string.layout_visual_flag_force_popover
 }
 
 @Composable
@@ -545,11 +694,14 @@ private fun describeKeyValue(raw: String, context: Context): String? = try {
 }
 
 /**
- * Why [raw] is not a usable key definition, or null. Only the `:kind …` syntax can be wrong: a
- * plain name or character is always accepted (an unknown name just types its own text).
+ * Why [raw] is not a usable key definition, or null. A plain name or character is always accepted
+ * (an unknown name just types its own text); a `:kind …` definition, or a `label:action` one that
+ * clearly means an action, must parse.
  */
 private fun keyDefinitionProblem(raw: String): String? {
-    if (!raw.startsWith(":")) return null
+    val intendsDefinition = (raw.startsWith(":") && raw.length > 1) ||
+        Regex(":(?:'|keyevent:|template:|timestamp:|intent:)").containsMatchIn(raw)
+    if (!intendsDefinition) return null
     return try {
         KeyValueParser.parse(raw)
         null
