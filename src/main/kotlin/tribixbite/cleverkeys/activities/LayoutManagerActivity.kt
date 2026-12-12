@@ -1133,6 +1133,8 @@ fun CustomLayoutEditorDialog(
     // re-derived from the text below.)
     var xmlText by rememberSaveable { mutableStateOf(initialXml) }
     var validationError by remember { mutableStateOf<String?>(null) }
+    // Personal addition: Visual | XML tabs. XML stays the default (the original editor).
+    var visualMode by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     // Import Launcher
@@ -1246,18 +1248,56 @@ fun CustomLayoutEditorDialog(
                     modifier = Modifier.padding(16.dp)
                 )
 
-                // XML Editor
-                OutlinedTextField(
-                    value = xmlText,
-                    onValueChange = { xmlText = it },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    label = { Text(stringResource(R.string.layout_manager_xml_label)) },
-                    isError = validationError != null,
-                    supportingText = validationError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } }
-                )
+                // Visual | XML tabs: both edit the same text, so a change in one shows in the other.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (visualMode) {
+                        Button(onClick = { visualMode = true }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.layout_visual_tab_visual))
+                        }
+                        OutlinedButton(onClick = { visualMode = false }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.layout_visual_tab_xml))
+                        }
+                    } else {
+                        OutlinedButton(onClick = { visualMode = true }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.layout_visual_tab_visual))
+                        }
+                        Button(onClick = { visualMode = false }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.layout_visual_tab_xml))
+                        }
+                    }
+                }
+
+                if (visualMode) {
+                    LayoutVisualEditor(
+                        xml = xmlText,
+                        onXmlChange = { xmlText = it },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
+                    validationError?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
+                } else {
+                    // XML Editor
+                    OutlinedTextField(
+                        value = xmlText,
+                        onValueChange = { xmlText = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        label = { Text(stringResource(R.string.layout_manager_xml_label)) },
+                        isError = validationError != null,
+                        supportingText = validationError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } }
+                    )
+                }
 
                 // File Operations
                 Row(

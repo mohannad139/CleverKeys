@@ -50,6 +50,58 @@ object LayoutSubkeyXml {
     }
 
     /**
+     * [xml] with the main value (`key0`, or its synonym `c`) of key ([rowIndex], [keyIndex]) set to
+     * [value], or removed when null. Like [setSubkey], only that one start tag changes.
+     *
+     * @throws IllegalArgumentException when the XML has no such key.
+     */
+    fun setMain(xml: String, rowIndex: Int, keyIndex: Int, value: String?): String =
+        editKeyTag(xml, rowIndex, keyIndex) { tag ->
+            val text = withoutAttribute(withoutAttribute(tag, "key0"), "c")
+            if (value != null) withAttribute(text, "c", value) else text
+        }
+
+    /**
+     * [xml] with attribute [name] (`width`, `shift` …) of key ([rowIndex], [keyIndex]) set to
+     * [value], or removed when null. Not for the main value or the directions: those have
+     * synonyms, use [setMain] and [setSubkey].
+     *
+     * @throws IllegalArgumentException when the XML has no such key.
+     */
+    fun setKeyAttribute(xml: String, rowIndex: Int, keyIndex: Int, name: String, value: String?): String =
+        editKeyTag(xml, rowIndex, keyIndex) { tag ->
+            val text = withoutAttribute(tag, name)
+            if (value != null) withAttribute(text, name, value) else text
+        }
+
+    /**
+     * Every attribute of key ([rowIndex], [keyIndex]) in document order, values decoded
+     * (`&amp;` → `&`). A synonym is reported under the name the file uses (`c` or `key0`).
+     *
+     * @throws IllegalArgumentException when the XML has no such key.
+     */
+    fun keyAttributes(xml: String, rowIndex: Int, keyIndex: Int): Map<String, String> {
+        val tag = structure(xml).keys.getOrNull(rowIndex)?.getOrNull(keyIndex)
+            ?: throw IllegalArgumentException("No key $keyIndex in row $rowIndex")
+        val result = LinkedHashMap<String, String>()
+        val attribute = Regex("""\s([A-Za-z_][\w:.\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+        for (m in attribute.findAll(xml.substring(tag.start, tag.end))) {
+            result[m.groupValues[1]] = unescape(m.groups[2]?.value ?: m.groups[3]?.value ?: "")
+        }
+        return result
+    }
+
+    /** Number of `<row>` children of the root of [xml]. */
+    fun rowCount(xml: String): Int = structure(xml).keys.size
+
+    /** Apply [edit] to the start-tag text of key ([rowIndex], [keyIndex]), leaving the rest of [xml] untouched. */
+    private fun editKeyTag(xml: String, rowIndex: Int, keyIndex: Int, edit: (String) -> String): String {
+        val tag = structure(xml).keys.getOrNull(rowIndex)?.getOrNull(keyIndex)
+            ?: throw IllegalArgumentException("No key $keyIndex in row $rowIndex")
+        return xml.substring(0, tag.start) + edit(xml.substring(tag.start, tag.end)) + xml.substring(tag.end)
+    }
+
+    /**
      * The main value (`key0`, or its synonym `c`) of every `<key>` of each `<row>` of [xml], in
      * the parser's order, with XML references decoded (`&amp;` → `&`); null for a key without one.
      *

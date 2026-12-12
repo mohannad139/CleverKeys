@@ -3207,4 +3207,23 @@
     <string name="settings_support_recurring_title">Become a supporter</string>
     <string name="settings_support_recurring_desc">Liberapay · Recurring donations</string>
     <string name="settings_support_footer">All features remain free, whether you donate or not.</string>
+
+    <!-- Visual layout editor (personal addition) -->
+    <string name="layout_visual_tab_visual">Visual</string>
+    <string name="layout_visual_tab_xml">XML</string>
+    <string name="layout_visual_invalid_xml">The XML is not valid, so the visual editor is unavailable. Fix it in the XML tab.</string>
+    <string name="layout_visual_rows_title">Rows</string>
+    <string name="layout_visual_row_title">Row %1$d</string>
+    <string name="layout_visual_row_summary">%1$d keys: %2$s</string>
+    <string name="layout_visual_key_title">Key %1$d</string>
+    <string name="layout_visual_not_set">(not set)</string>
+    <string name="layout_visual_back">Back</string>
+    <string name="layout_visual_edit">Edit</string>
+    <string name="layout_visual_clear">Clear</string>
+    <string name="layout_visual_slot_center">Center (tap)</string>
+    <string name="layout_visual_slot_width">Width</string>
+    <string name="layout_visual_other_attrs">Other attributes</string>
+    <string name="layout_visual_value_label">Value</string>
+    <string name="layout_visual_value_hint">A key name (cursor_left_char), a character, or a definition such as :str symbol=\'x\':\'text\'</string>
+    <string name="layout_visual_bad_number">Enter a number greater than 0</string>
 </resources>

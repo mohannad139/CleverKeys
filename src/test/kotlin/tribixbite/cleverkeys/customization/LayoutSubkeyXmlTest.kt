@@ -82,4 +82,53 @@ class LayoutSubkeyXmlTest {
         )
         for ((dir, attr) in expected) assertThat(LayoutSubkeyXml.numberedAttribute(dir)).isEqualTo(attr)
     }
+
+    // --- visual layout editor operations (setMain / setKeyAttribute / keyAttributes / rowCount) ---
+
+    @Test
+    fun keyAttributesAreReportedInDocumentOrderWithTheFilesOwnNames() {
+        assertThat(LayoutSubkeyXml.keyAttributes(xml, 0, 0).keys).containsExactly("key0", "key2", "nw").inOrder()
+        assertThat(LayoutSubkeyXml.keyAttributes(xml, 1, 0)["key1"]).isEqualTo("&")
+        assertThat(LayoutSubkeyXml.rowCount(xml)).isEqualTo(2)
+    }
+
+    @Test
+    fun settingTheMainValueReplacesKey0AndKeepsTheRest() {
+        val out = LayoutSubkeyXml.setMain(xml, 0, 0, "ھ")
+        val attrs = LayoutSubkeyXml.keyAttributes(out, 0, 0)
+        assertThat(attrs).containsEntry("c", "ھ")
+        assertThat(attrs).doesNotContainKey("key0")
+        assertThat(attrs).containsEntry("key2", "1")
+        assertThat(out).contains("<!-- a comment survives -->")
+    }
+
+    @Test
+    fun settingTheMainValueToNullRemovesIt() {
+        val out = LayoutSubkeyXml.setMain(xml, 0, 1, null)
+        assertThat(LayoutSubkeyXml.keyAttributes(out, 0, 1)).doesNotContainKey("c")
+        assertThat(LayoutSubkeyXml.keyAttributes(out, 0, 1)).containsEntry("ne", "2")
+    }
+
+    @Test
+    fun aKeyDefinitionWithQuotesSurvivesARoundTrip() {
+        val value = ":str symbol='x':'y\"z'"
+        val out = LayoutSubkeyXml.setMain(xml, 1, 0, value)
+        assertThat(LayoutSubkeyXml.keyAttributes(out, 1, 0)["c"]).isEqualTo(value)
+    }
+
+    @Test
+    fun otherAttributesCanBeSetAndRemoved() {
+        val withWidth = LayoutSubkeyXml.setKeyAttribute(xml, 0, 1, "width", "4.0")
+        assertThat(LayoutSubkeyXml.keyAttributes(withWidth, 0, 1)).containsEntry("width", "4.0")
+        val replaced = LayoutSubkeyXml.setKeyAttribute(withWidth, 0, 1, "width", "5.0")
+        assertThat(LayoutSubkeyXml.keyAttributes(replaced, 0, 1)["width"]).isEqualTo("5.0")
+        val removed = LayoutSubkeyXml.setKeyAttribute(replaced, 0, 1, "width", null)
+        assertThat(LayoutSubkeyXml.keyAttributes(removed, 0, 1)).doesNotContainKey("width")
+    }
+
+    @Test
+    fun editingAMissingKeyThrows() {
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.setMain(xml, 9, 0, "x") }
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.keyAttributes(xml, 0, 9) }
+    }
 }
