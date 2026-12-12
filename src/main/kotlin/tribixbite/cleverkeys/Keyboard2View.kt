@@ -2533,6 +2533,12 @@ class Keyboard2View @JvmOverloads constructor(
                 return _theme.activatedColor
             }
         }
+        // Personal patch (not upstream): a display-only placeholder drawn as a corner label follows
+        // the theme's sub-label colour, not the dimmed secondary colour its FLAG_SECONDARY implies.
+        if (sublabel && k.getKind() == KeyValue.Kind.Placeholder &&
+            k.getPlaceholder() == KeyValue.Placeholder.DISPLAY_ONLY) {
+            return _theme.subLabelColor
+        }
         if (k.hasFlagsAny(KeyValue.FLAG_SECONDARY or KeyValue.FLAG_GREYED)) {
             if (k.hasFlagsAny(KeyValue.FLAG_GREYED))
                 return _theme.greyedLabelColor
