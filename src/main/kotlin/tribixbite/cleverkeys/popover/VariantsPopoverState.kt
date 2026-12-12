@@ -20,6 +20,10 @@ class VariantsPopoverState(
     val anchorRight: Float,
     val anchorBottom: Float,
     val grid: List<List<String>>,
+    /** The keyboard view's size, to keep the popup fully on screen. Default = no clamping
+     *  (existing callers/tests that don't care about screen edges keep working unchanged). */
+    viewWidth: Float = Float.MAX_VALUE,
+    viewHeight: Float = Float.MAX_VALUE,
 ) {
     /** Row/col of the cell currently nearest the finger (clamped to a valid cell). */
     var highlightRow: Int = grid.size - 1
@@ -32,11 +36,22 @@ class VariantsPopoverState(
     private val maxCols = grid.maxOf { it.size }
 
     /** Total popup bounds, in the same coordinate space as the anchor. */
-    val popupWidth: Float get() = keyW * maxCols
-    val popupHeight: Float get() = keyH * grid.size
-    val popupLeft: Float get() = (anchorLeft + anchorRight) / 2f - popupWidth / 2f
-    val popupTop: Float get() = anchorTop - popupHeight
-    val popupBottom: Float get() = anchorTop
+    val popupWidth: Float = keyW * maxCols
+    val popupHeight: Float = keyH * grid.size
+
+    // Personal patch (not upstream): clamp the panel (and every cell, below) so it stays fully
+    // within [0, viewWidth] / [0, viewHeight] instead of always centering on the key — a key
+    // near either edge of the keyboard would otherwise push part of the popup off screen.
+    private val gridCenterX: Float = ((anchorLeft + anchorRight) / 2f)
+        .coerceIn(popupWidth / 2f, (viewWidth - popupWidth / 2f).coerceAtLeast(popupWidth / 2f))
+    private val verticalShift: Float = run {
+        val idealTop = anchorTop - popupHeight
+        if (idealTop < 0f) -idealTop else 0f
+    }.coerceAtMost((viewHeight - anchorBottom).coerceAtLeast(0f))
+
+    val popupLeft: Float get() = gridCenterX - popupWidth / 2f
+    val popupTop: Float get() = anchorTop - popupHeight + verticalShift
+    val popupBottom: Float get() = anchorTop + verticalShift
 
     /** Bounds of one cell, [row] 0 = closest to the key. [col] is clamped to that row's size. */
     fun cellRect(row: Int, col: Int): FloatArray {
@@ -45,9 +60,9 @@ class VariantsPopoverState(
         val c = col.coerceIn(0, cols - 1)
         // Each row is centered independently when it has fewer columns than the widest row.
         val rowWidth = keyW * cols
-        val rowLeft = (anchorLeft + anchorRight) / 2f - rowWidth / 2f
+        val rowLeft = gridCenterX - rowWidth / 2f
         val left = rowLeft + c * keyW
-        val top = anchorTop - (r + 1) * keyH
+        val top = anchorTop - (r + 1) * keyH + verticalShift
         return floatArrayOf(left, top, left + keyW, top + keyH)
     }
 

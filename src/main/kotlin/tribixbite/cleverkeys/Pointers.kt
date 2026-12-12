@@ -2261,6 +2261,8 @@ class Pointers(
             anchorRight = ptr.keyCenterX + halfW,
             anchorBottom = ptr.keyCenterY + halfH,
             grid = grid,
+            viewWidth = metrics.viewWidth,
+            viewHeight = metrics.viewHeight,
         )
         state.track(ptr.lastX, ptr.lastY)
         ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_VARIANTS_MODE
