@@ -1,26 +1,33 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import tribixbite.cleverkeys.KeyValue
 import tribixbite.cleverkeys.KeyValueParser
 import tribixbite.cleverkeys.R
@@ -91,42 +98,35 @@ private fun RowsList(
             Text(stringResource(R.string.layout_visual_add_row))
         }
     }
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-        itemsIndexed(counts) { i, n ->
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onOpen(i) }
-                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
-                ) {
-                    Text(stringResource(R.string.layout_visual_row_title, i + 1), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = stringResource(R.string.layout_visual_row_summary, n, mains[i].joinToString(" ") { it ?: "·" }),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                ItemMenu(
-                    listOf(
-                        MenuAction(stringResource(R.string.layout_visual_move_up), i > 0) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveRow(xml, i, -1) }
-                        },
-                        MenuAction(stringResource(R.string.layout_visual_move_down), i < counts.size - 1) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveRow(xml, i, 1) }
-                        },
-                        MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateRow(xml, i) }
-                        },
-                        // A layout needs at least one row.
-                        MenuAction(stringResource(R.string.layout_visual_delete), counts.size > 1) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.deleteRow(xml, i) }
-                        },
-                    )
-                )
-            }
+    ReorderableList(
+        items = counts,
+        onMove = { from, to -> tryEdit(onXmlChange) { LayoutSubkeyXml.moveRowTo(xml, from, to) } },
+        actionsFor = { i ->
+            listOf(
+                MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
+                    tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateRow(xml, i) }
+                },
+                // A layout needs at least one row.
+                MenuAction(stringResource(R.string.layout_visual_delete), counts.size > 1) {
+                    tryEdit(onXmlChange) { LayoutSubkeyXml.deleteRow(xml, i) }
+                },
+            )
+        },
+    ) { i, n ->
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable { onOpen(i) }
+                .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+        ) {
+            Text(stringResource(R.string.layout_visual_row_title, i + 1), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.layout_visual_row_summary, n, mains[i].joinToString(" ") { it ?: "·" }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
     if (adding) {
@@ -165,43 +165,36 @@ private fun KeysList(
             Text(stringResource(R.string.layout_visual_add_key))
         }
     }
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-        itemsIndexed(mains) { j, main ->
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onOpen(j) }
-                        .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
-                ) {
-                    Text(stringResource(R.string.layout_visual_key_title, j + 1), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = main ?: stringResource(R.string.layout_visual_not_set),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                ItemMenu(
-                    listOf(
-                        MenuAction(stringResource(R.string.layout_visual_move_left), j > 0) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveKey(xml, row, j, -1) }
-                        },
-                        MenuAction(stringResource(R.string.layout_visual_move_right), j < mains.size - 1) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.moveKey(xml, row, j, 1) }
-                        },
-                        MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateKey(xml, row, j) }
-                        },
-                        // A row needs at least one key (delete the row itself instead).
-                        MenuAction(stringResource(R.string.layout_visual_delete), mains.size > 1) {
-                            tryEdit(onXmlChange) { LayoutSubkeyXml.deleteKey(xml, row, j) }
-                        },
-                    )
-                )
-            }
+    ReorderableList(
+        items = mains,
+        onMove = { from, to -> tryEdit(onXmlChange) { LayoutSubkeyXml.moveKeyTo(xml, row, from, to) } },
+        actionsFor = { j ->
+            listOf(
+                MenuAction(stringResource(R.string.layout_visual_duplicate), true) {
+                    tryEdit(onXmlChange) { LayoutSubkeyXml.duplicateKey(xml, row, j) }
+                },
+                // A row needs at least one key (delete the row itself instead).
+                MenuAction(stringResource(R.string.layout_visual_delete), mains.size > 1) {
+                    tryEdit(onXmlChange) { LayoutSubkeyXml.deleteKey(xml, row, j) }
+                },
+            )
+        },
+    ) { j, main ->
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clickable { onOpen(j) }
+                .padding(start = 16.dp, top = 10.dp, bottom = 10.dp)
+        ) {
+            Text(stringResource(R.string.layout_visual_key_title, j + 1), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = main ?: stringResource(R.string.layout_visual_not_set),
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
     if (adding) {
@@ -222,14 +215,113 @@ private fun KeysList(
 
 private class MenuAction(val label: String, val enabled: Boolean, val run: () -> Unit)
 
-/** The three-dot menu of a row or key. */
+/** Which item is being dragged and how far (px) it has moved from where it started. */
+private class DragState {
+    var from by mutableStateOf(-1)
+    var offset by mutableStateOf(0f)
+}
+
+/**
+ * The index the dragged item would take if dropped now: the visible item under its centre, or the
+ * first / last visible one when it is held above / below the list. There is no auto-scroll, so a
+ * longer list is reordered in several drags.
+ */
+private fun dropTarget(state: LazyListState, drag: DragState): Int {
+    if (drag.from < 0) return -1
+    val visible = state.layoutInfo.visibleItemsInfo
+    val me = visible.firstOrNull { it.index == drag.from } ?: return drag.from
+    val center = me.offset + me.size / 2f + drag.offset
+    val hit = visible.firstOrNull { center >= it.offset && center < it.offset + it.size }
+    return when {
+        hit != null -> hit.index
+        center < visible.first().offset -> visible.first().index
+        else -> visible.last().index
+    }
+}
+
+/**
+ * A list whose rows are reordered by dragging their ≡ handle (drop = [onMove] from → to). A tap on
+ * the handle opens a menu with [actionsFor] (duplicate, delete). [content] is the clickable part.
+ */
 @Composable
-private fun ItemMenu(actions: List<MenuAction>) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.layout_visual_menu))
+private fun <T> ReorderableList(
+    items: List<T>,
+    onMove: (from: Int, to: Int) -> Unit,
+    actionsFor: @Composable (index: Int) -> List<MenuAction>,
+    content: @Composable RowScope.(index: Int, item: T) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val drag = remember { DragState() }
+    LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+        itemsIndexed(items) { i, item ->
+            val dragging = drag.from == i
+            val isTarget = drag.from >= 0 && !dragging && dropTarget(listState, drag) == i
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (dragging) 1f else 0f)
+                    .graphicsLayer { translationY = if (dragging) drag.offset else 0f }
+                    .background(
+                        when {
+                            dragging -> MaterialTheme.colorScheme.surfaceVariant
+                            isTarget -> MaterialTheme.colorScheme.primaryContainer
+                            else -> Color.Transparent
+                        }
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                content(i, item)
+                DragHandle(
+                    actions = actionsFor(i),
+                    onDragStart = {
+                        drag.from = i
+                        drag.offset = 0f
+                    },
+                    onDrag = { drag.offset += it },
+                    onDragEnd = {
+                        val from = drag.from
+                        val to = dropTarget(listState, drag)
+                        drag.from = -1
+                        drag.offset = 0f
+                        if (from >= 0 && to >= 0 && to != from) onMove(from, to)
+                    },
+                )
+            }
         }
+    }
+}
+
+/** The ≡ handle: drag it to reorder, tap it for the item's menu. */
+@Composable
+private fun DragHandle(
+    actions: List<MenuAction>,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    // The gesture block outlives recompositions; always call the latest callbacks.
+    val start by rememberUpdatedState(onDragStart)
+    val move by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onDragEnd)
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { start() },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        move(amount.y)
+                    },
+                    onDragEnd = { end() },
+                    onDragCancel = { end() },
+                )
+            }
+            .clickable { open = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("≡", style = MaterialTheme.typography.titleLarge)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             actions.forEach { action ->
                 DropdownMenuItem(

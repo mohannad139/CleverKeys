@@ -211,4 +211,18 @@ class LayoutSubkeyXmlTest {
             assertThat(out.replace("\r\n", "")).doesNotContain("\n")
         }
     }
+
+    @Test
+    fun dragAndDropMovesAKeyOrRowToAnyPosition() {
+        assertThat(mains(LayoutSubkeyXml.moveKeyTo(grid, 0, 0, 2))[0]).containsExactly("b", "c", "a").inOrder()
+        assertThat(mains(LayoutSubkeyXml.moveKeyTo(grid, 0, 2, 0))[0]).containsExactly("c", "a", "b").inOrder()
+        assertThat(LayoutSubkeyXml.moveKeyTo(grid, 0, 1, 1)).isEqualTo(grid)
+        assertThat(LayoutSubkeyXml.moveKeyTo(grid, 0, 0, 2)).contains("<!-- between -->")
+        val rows = LayoutSubkeyXml.insertRow(LayoutSubkeyXml.insertRow(grid, 2, "e"), 3, "f")
+        assertThat(mains(LayoutSubkeyXml.moveRowTo(rows, 0, 3)).map { it.first() })
+            .containsExactly("d", "e", "f", "a").inOrder()
+        assertThat(mains(LayoutSubkeyXml.moveRowTo(rows, 3, 1)).map { it.first() })
+            .containsExactly("a", "f", "d", "e").inOrder()
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.moveKeyTo(grid, 0, 0, 3) }
+    }
 }

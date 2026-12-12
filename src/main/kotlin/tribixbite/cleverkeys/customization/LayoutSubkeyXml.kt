@@ -146,6 +146,37 @@ object LayoutSubkeyXml {
         return insertNear(xml, neighbour, text, after = index >= rows.size)
     }
 
+    /**
+     * Move key [from] of row [rowIndex] so that it ends up at position [to] (drag and drop): the
+     * keys in between shift by one, and the blanks and comments between them stay where they are.
+     */
+    fun moveKeyTo(xml: String, rowIndex: Int, from: Int, to: Int): String {
+        val count = keyCounts(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        require(from in 0 until count && to in 0 until count) { "Cannot move key $from to $to of $count" }
+        var result = xml
+        var at = from
+        while (at != to) {
+            val step = if (to > at) 1 else -1
+            result = moveKey(result, rowIndex, at, step)
+            at += step
+        }
+        return result
+    }
+
+    /** Move row [from] so that it ends up at position [to] (drag and drop); see [moveKeyTo]. */
+    fun moveRowTo(xml: String, from: Int, to: Int): String {
+        val count = rowCount(xml)
+        require(from in 0 until count && to in 0 until count) { "Cannot move row $from to $to of $count" }
+        var result = xml
+        var at = from
+        while (at != to) {
+            val step = if (to > at) 1 else -1
+            result = moveRow(result, at, step)
+            at += step
+        }
+        return result
+    }
+
     /** A copy of row [rowIndex] right after it. */
     fun duplicateRow(xml: String, rowIndex: Int): String {
         val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
