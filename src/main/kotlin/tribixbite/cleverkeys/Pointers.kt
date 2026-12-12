@@ -1926,7 +1926,7 @@ class Pointers(
         // hold, ahead of every global setting below — it is an explicit, unambiguous per-key
         // marker, not a behaviour that competes with subkey_popover_enabled/keyrepeat_enabled.
         val keyVariants = ptr.key.variants
-        if (keyVariants != null && ptr.hasFlagsAny(FLAG_P_DEFERRED_DOWN) && movementDist <= HOLD_STILLNESS_PX) {
+        if (keyVariants != null && movementDist <= HOLD_STILLNESS_PX) {
             openVariantsPopover(ptr, keyVariants)
             return
         }
