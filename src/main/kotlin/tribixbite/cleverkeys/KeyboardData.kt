@@ -343,7 +343,7 @@ class KeyboardData private constructor(
 
         /** New key with the width multiplied by 's'. */
         fun scaleWidth(s: Float): Key =
-            Key(keys, anticircle, keysflags, width * s, shift, indication, style)
+            Key(keys, anticircle, keysflags, width * s, shift, indication, style, variants)
 
         fun getKeys(dst: MutableMap<KeyValue, KeyPos>, row: Int, col: Int) {
             for (i in keys.indices) {
@@ -359,11 +359,11 @@ class KeyboardData private constructor(
             val ks = keys.toMutableList()
             ks[i] = kv
             val flags = keysflags and (ALL_FLAGS shl i).inv()
-            return Key(ks, anticircle, flags, width, shift, indication, style)
+            return Key(ks, anticircle, flags, width, shift, indication, style, variants)
         }
 
         fun withShift(s: Float): Key =
-            Key(keys, anticircle, keysflags, width, s, indication, style)
+            Key(keys, anticircle, keysflags, width, s, indication, style, variants)
 
         fun hasValue(kv: KeyValue): Boolean {
             for (i in keys.indices) {

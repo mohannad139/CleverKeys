@@ -2070,9 +2070,14 @@ class Pointers(
         // only a key with arrow subkeys; before 2026-11-25 such an arrow acted once on a hold.
         val isBackspaceOrNav = isBackspaceKey(kv) || isNavigationKey(kv) || hasNavigationSubkeys(ptr)
         // Personal patch (not upstream): FLAG_FORCE_REPEAT guarantees repeat for this key
-        // regardless of the keyrepeat_enabled/keyrepeat_backspace_only global settings.
+        // regardless of the keyrepeat_enabled/keyrepeat_backspace_only global settings. Backspace
+        // is always an exception too — now that keyrepeat_enabled is derived from the merged
+        // "Key hold action" choice, picking "Subkey popover"/"Variants"/"Nothing" there must not
+        // silently turn off held-backspace-deletes, which the popover already excludes it from
+        // anyway (isSubkeyPopoverKey) — it would otherwise just stop doing anything at all.
         if (kv.hasFlagsAny(KeyValue.FLAG_FORCE_REPEAT) ||
             isRepeatingCursorKey(kv) ||
+            isBackspaceKey(kv) ||
             (snap.keyrepeat_enabled && (!snap.keyrepeat_backspace_only || isBackspaceOrNav))) {
             // If this was a deferred down (potential swipe), output the initial character first
             // This handles holding space/letters without moving - outputs initial char then repeats
