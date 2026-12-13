@@ -2373,9 +2373,14 @@ class Keyboard2View @JvmOverloads constructor(
                 cellPaint.color = if (selected) _theme.colorKeyActivated else _theme.colorKey
                 _tmpRect.set(rect[0] + pad / 2f, rect[1] + pad / 2f, rect[2] - pad / 2f, rect[3] - pad / 2f)
                 canvas.drawRoundRect(_tmpRect, radius * 0.6f, radius * 0.6f, cellPaint)
-                val label = state.grid[r][c]
+                // Personal patch (not upstream): resolve through the same special-key-name
+                // table the commit path uses (getKeyByName), so a variant that names a real key
+                // (e.g. "redo") shows that key's own icon glyph instead of printing its name.
+                val resolved = KeyValue.getKeyByName(state.grid[r][c])
+                val label = resolved.getString()
+                val useKeyFont = resolved.hasFlagsAny(KeyValue.FLAG_KEY_FONT)
                 val labelColor = if (selected) _theme.activatedColor else _theme.labelColor
-                val p = tcKey.label_paint(false, labelColor, scaleTextSize(KeyValue.makeStringKey(label), true))
+                val p = tcKey.label_paint(useKeyFont, labelColor, scaleTextSize(resolved, true))
                 val cx = (rect[0] + rect[2]) / 2f
                 val cy = (rect[1] + rect[3]) / 2f
                 canvas.drawText(label, cx, cy - (p.ascent() + p.descent()) / 2f, p)
