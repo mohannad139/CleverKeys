@@ -37,14 +37,14 @@ sealed interface PreviewTarget {
     data class Key(val row: Int, val key: Int) : PreviewTarget
 }
 
-/** What [LayoutPreviewView] shows: the keyboard and how much of its width to keep. */
-private class PreviewSpec(
-    val keyboard: KeyboardData,
-    /** Fraction of the width kept from the left (a lone key); 1 = all of it. */
-    val cropFraction: Float,
-    /** How much the view may enlarge what it shows. */
-    val maxScale: Float,
-)
+/**
+ * The part of a keyboard a lone key occupies: a key [keyUnits] wide in a keyboard [keyboardUnits]
+ * wide, drawn first in the first row. [LayoutPreviewView] keeps only that cell.
+ */
+class LoneKeyCrop(val keyUnits: Float, val keyboardUnits: Float)
+
+/** What [LayoutPreviewView] shows: the keyboard, the part of it to keep, and how far it may enlarge it. */
+private class PreviewSpec(val keyboard: KeyboardData, val crop: LoneKeyCrop?, val maxScale: Float)
 
 /** A preview of [xml] for [target], drawn by the real keyboard renderer in the user's own theme. */
 @Composable
@@ -53,12 +53,12 @@ fun LayoutPreview(xml: String, target: PreviewTarget, maxHeight: Dp, modifier: M
     val built = remember(xml, target) { runCatching { buildPreviewSpec(context, xml, target) } }
     val spec = built.getOrNull()
     if (spec != null) {
-        // A lone key keeps the proportions of the key and is centred; the rest span the width.
-        val lone = spec.cropFraction < 1f
+        // A lone key keeps the proportions of its cell and is centred; the rest span the width.
+        val lone = spec.crop != null
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { ctx -> LayoutPreviewView(ctx) },
-                update = { view -> view.show(spec.keyboard, spec.cropFraction, spec.maxScale) },
+                update = { view -> view.show(spec.keyboard, spec.crop, spec.maxScale) },
                 modifier = if (lone) Modifier.heightIn(max = maxHeight) else Modifier.fillMaxWidth().heightIn(max = maxHeight),
             )
         }
@@ -82,19 +82,22 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
             } catch (e: RuntimeException) {
                 layout
             }
-            PreviewSpec(shown, 1f, 1f)
+            PreviewSpec(shown, null, 1f)
         }
         is PreviewTarget.Row ->
-            PreviewSpec(KeyboardData.load_string_exn(LayoutSubkeyXml.rowPreviewXml(xml, target.row)), 1f, 1f)
+            PreviewSpec(KeyboardData.load_string_exn(LayoutSubkeyXml.rowPreviewXml(xml, target.row)), null, 1f)
         is PreviewTarget.Key -> {
             // The key is drawn in a keyboard as wide as its layout, so it has its real proportions and
-            // the renderer's label sizes (which follow the keyboard's width), then only its part of the
-            // width is kept and enlarged.
+            // the renderer's label sizes (which follow the keyboard's width); the view then keeps only
+            // the key's cell and enlarges it.
             val layout = KeyboardData.load_string_exn(xml)
             val key = layout.rows.getOrNull(target.row)?.keys?.getOrNull(target.key)
-            val fraction = if (key != null) (key.width / layout.keysWidth).coerceIn(0.05f, 1f) else 0.1f
             val previewXml = LayoutSubkeyXml.keyPreviewXml(xml, target.row, target.key, layout.keysWidth)
-            PreviewSpec(KeyboardData.load_string_exn(previewXml), fraction, KEY_PREVIEW_MAX_SCALE)
+            PreviewSpec(
+                KeyboardData.load_string_exn(previewXml),
+                LoneKeyCrop(key?.width ?: 1f, layout.keysWidth),
+                KEY_PREVIEW_MAX_SCALE,
+            )
         }
     }
 
@@ -112,9 +115,13 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
 
     private val keyboardView: Keyboard2View
     private var shown: KeyboardData? = null
-    private var cropFraction = 1f
+    private var crop: LoneKeyCrop? = null
     private var maxScale = 1f
     private var scale = 1f
+
+    // Where the kept part starts inside the natural-size keyboard (px); 0 unless a lone key is cropped.
+    private var cropLeft = 0f
+    private var cropTop = 0f
 
     init {
         ensureRendererData(context)
@@ -127,13 +134,14 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
     }
 
     /**
-     * Show [keyboard]. With [cropFraction] < 1 only that fraction of its width, from the left, stays
-     * visible (a lone key), and the view may enlarge it up to [maxScale] times.
+     * Show [keyboard]. With a [crop] only the cell of that lone key stays visible (the keyboard's
+     * own margins and the empty rest of the row are cut away), and the view may enlarge it up to
+     * [maxScale] times.
      */
-    fun show(keyboard: KeyboardData, cropFraction: Float = 1f, maxScale: Float = 1f) {
-        if (keyboard === shown && cropFraction == this.cropFraction && maxScale == this.maxScale) return
+    fun show(keyboard: KeyboardData, crop: LoneKeyCrop? = null, maxScale: Float = 1f) {
+        if (keyboard === shown && crop === this.crop && maxScale == this.maxScale) return
         shown = keyboard
-        this.cropFraction = cropFraction
+        this.crop = crop
         this.maxScale = maxScale
         keyboardView.setKeyboard(keyboard)
         requestLayout()
@@ -152,16 +160,30 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         )
         val naturalHeight = keyboardView.measuredHeight.coerceAtLeast(1)
+
         // The renderer sizes its labels from the full width, so a lone key is laid out at the full
-        // width too and only the part holding the key is kept (plus a little for the key margin).
-        val cropped = cropFraction < 1f
-        val visibleWidth = if (cropped) {
-            min(naturalWidth, (naturalWidth * cropFraction + CROP_PADDING_DP * resources.displayMetrics.density).toInt())
+        // width too. Its cell then starts after the keyboard's left margin and is one key unit wide
+        // (unit = the width left by both margins / the keyboard's units, as Keyboard2View.onMeasure);
+        // vertically it lies between the top and bottom margins.
+        val lone = crop
+        val visibleWidth: Float
+        val visibleHeight: Float
+        if (lone != null) {
+            val snap = Config.globalConfig().snapshot
+            val unit = (naturalWidth - snap.margin_left - snap.margin_right) / lone.keyboardUnits
+            cropLeft = snap.margin_left
+            cropTop = snap.marginTop
+            visibleWidth = (unit * lone.keyUnits).coerceIn(1f, (naturalWidth - cropLeft).coerceAtLeast(1f))
+            visibleHeight = (naturalHeight - snap.marginTop - snap.margin_bottom).coerceAtLeast(1f)
         } else {
-            naturalWidth
+            cropLeft = 0f
+            cropTop = 0f
+            visibleWidth = naturalWidth.toFloat()
+            visibleHeight = naturalHeight.toFloat()
         }
+
         val availableWidth = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
-            visibleWidth
+            visibleWidth.toInt()
         } else {
             MeasureSpec.getSize(widthMeasureSpec)
         }
@@ -170,26 +192,25 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         } else {
             MeasureSpec.getSize(heightMeasureSpec)
         }
-        scale = min(maxScale, min(availableWidth.toFloat() / visibleWidth, maxHeight.toFloat() / naturalHeight))
-        val measuredWidth = if (cropped) ceil(visibleWidth * scale).toInt() else availableWidth
-        setMeasuredDimension(measuredWidth, ceil(naturalHeight * scale).toInt())
+        scale = min(maxScale, min(availableWidth / visibleWidth, maxHeight / visibleHeight))
+        val measuredWidth = if (lone != null) ceil(visibleWidth * scale).toInt() else availableWidth
+        setMeasuredDimension(measuredWidth, ceil(visibleHeight * scale).toInt())
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val naturalWidth = keyboardView.measuredWidth
-        // Cropped: keep the left edge (the key is there) and let this view's bounds clip the rest.
-        val left = if (cropFraction < 1f) 0 else ((width - naturalWidth * scale) / 2f).toInt()
+        // A lone key: shift the keyboard so its cell sits at this view's origin; the view's bounds
+        // clip the rest. Otherwise centre the (possibly scaled-down) keyboard.
+        val left = if (crop != null) (-cropLeft * scale).toInt() else ((width - naturalWidth * scale) / 2f).toInt()
+        val top = if (crop != null) (-cropTop * scale).toInt() else 0
         keyboardView.pivotX = 0f
         keyboardView.pivotY = 0f
         keyboardView.scaleX = scale
         keyboardView.scaleY = scale
-        keyboardView.layout(left, 0, left + naturalWidth, keyboardView.measuredHeight)
+        keyboardView.layout(left, top, left + naturalWidth, top + keyboardView.measuredHeight)
     }
 
     companion object {
-        /** Extra width kept to the right of a lone key, in dp (its margin and a sliver of background). */
-        private const val CROP_PADDING_DP = 6f
-
         /**
          * The editor can be the process's first component: initialise the process-global data the
          * renderer reads, exactly as CleverKeysService.onCreate (and the theme editor preview) do.
