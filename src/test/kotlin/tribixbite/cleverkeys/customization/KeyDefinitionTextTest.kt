@@ -66,4 +66,14 @@ class KeyDefinitionTextTest {
         assertThat(KeyDefinitionText.format(KeyDefinitionText.fromText("hey")!!)).isEqualTo(":str:'hey'")
         assertThat(KeyDefinitionText.fromText("a\\b")).isNull()
     }
+
+    @Test
+    fun variantsAreEditedOneRowPerLineAndSavedWithSemicolons() {
+        assertThat(KeyDefinitionText.variantsToLines("پ,ٮ;﷽,ﷺ")).isEqualTo("پ,ٮ\n﷽,ﷺ")
+        assertThat(KeyDefinitionText.linesToVariants("پ,ٮ\n﷽,ﷺ")).isEqualTo("پ,ٮ;﷽,ﷺ")
+        assertThat(KeyDefinitionText.linesToVariants("  a,b \n\n c \n")).isEqualTo("a,b;c")
+        assertThat(KeyDefinitionText.linesToVariants("a,b\r\nc,d")).isEqualTo("a,b;c,d")
+        assertThat(KeyDefinitionText.linesToVariants(" \n ")).isEmpty()
+        assertThat(KeyDefinitionText.variantsToLines(" a , b ;; c ;")).isEqualTo("a , b\nc")
+    }
 }

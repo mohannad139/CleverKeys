@@ -378,6 +378,7 @@ private fun tryEdit(onXmlChange: (String) -> Unit, op: () -> String) {
 private sealed interface Slot {
     object Center : Slot
     object Width : Slot
+    object Variants : Slot
     class Direction(val direction: SwipeDirection) : Slot
 }
 
@@ -399,6 +400,7 @@ private fun KeyDetail(
     fun currentValue(slot: Slot): String? = when (slot) {
         Slot.Center -> attrs["c"] ?: attrs["key0"]
         Slot.Width -> attrs["width"]
+        Slot.Variants -> attrs["variants"]
         is Slot.Direction ->
             attrs[LayoutSubkeyXml.shortAttribute(slot.direction)] ?: attrs[LayoutSubkeyXml.numberedAttribute(slot.direction)]
     }
@@ -408,6 +410,7 @@ private fun KeyDetail(
             when (slot) {
                 Slot.Center -> LayoutSubkeyXml.setMain(xml, row, key, value)
                 Slot.Width -> LayoutSubkeyXml.setKeyAttribute(xml, row, key, "width", value)
+                Slot.Variants -> LayoutSubkeyXml.setKeyAttribute(xml, row, key, "variants", value)
                 is Slot.Direction -> LayoutSubkeyXml.setSubkey(xml, row, key, slot.direction, value)
             }
         } catch (e: IllegalArgumentException) {
@@ -433,7 +436,13 @@ private fun KeyDetail(
         item {
             SlotRow(stringResource(R.string.layout_visual_slot_width), currentValue(Slot.Width)) { editing = Slot.Width }
         }
-        val handled = setOf("c", "key0", "width") +
+        item {
+            // The long-press grid popup: its own attribute, independent of the eight directions.
+            SlotRow(stringResource(R.string.layout_visual_slot_variants), currentValue(Slot.Variants), describe = false) {
+                editing = Slot.Variants
+            }
+        }
+        val handled = setOf("c", "key0", "width", "variants") +
             directions.flatMap { listOf(LayoutSubkeyXml.shortAttribute(it), LayoutSubkeyXml.numberedAttribute(it)) }
         val others = attrs.filterKeys { it !in handled }
         if (others.isNotEmpty()) {
@@ -453,6 +462,14 @@ private fun KeyDetail(
     }
 
     editing?.let { slot ->
+        if (slot == Slot.Variants) {
+            VariantsEditDialog(
+                initial = currentValue(slot),
+                onDismiss = { editing = null },
+                onSave = { applyEdit(slot, it) },
+            )
+            return@let
+        }
         ValueEditDialog(
             title = slotLabel(slot),
             initial = currentValue(slot) ?: "",
@@ -474,13 +491,14 @@ private fun KeyDetail(
 private fun slotLabel(slot: Slot): String = when (slot) {
     Slot.Center -> stringResource(R.string.layout_visual_slot_center)
     Slot.Width -> stringResource(R.string.layout_visual_slot_width)
+    Slot.Variants -> stringResource(R.string.layout_visual_slot_variants)
     is Slot.Direction -> stringResource(slot.direction.displayNameRes)
 }
 
 @Composable
-private fun SlotRow(label: String, value: String?, onEdit: () -> Unit) {
+private fun SlotRow(label: String, value: String?, describe: Boolean = true, onEdit: () -> Unit) {
     val context = LocalContext.current
-    val description = remember(value) { value?.let { describeKeyValue(it, context) } }
+    val description = remember(value, describe) { if (describe) value?.let { describeKeyValue(it, context) } else null }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -695,6 +713,40 @@ private fun flagLabelRes(flag: String): Int = when (flag) {
     "hidden" -> R.string.layout_visual_flag_hidden
     "force_repeat" -> R.string.layout_visual_flag_force_repeat
     else -> R.string.layout_visual_flag_force_popover
+}
+
+/**
+ * Edit a key's `variants` (the long-press grid popup). The attribute is `a,b;c,d`; here each row is a
+ * line, which reads better, and is converted back to `;` on saving.
+ */
+@Composable
+private fun VariantsEditDialog(initial: String?, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
+    var text by remember { mutableStateOf(KeyDefinitionText.variantsToLines(initial.orEmpty())) }
+    val raw = KeyDefinitionText.linesToVariants(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.layout_visual_slot_variants)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                label = { Text(stringResource(R.string.layout_visual_variants_label)) },
+                supportingText = { Text(stringResource(R.string.layout_visual_variants_hint)) },
+            )
+        },
+        confirmButton = {
+            TextButton(enabled = raw.isNotEmpty(), onClick = { onSave(raw) }) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.layout_visual_clear)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+            }
+        },
+    )
 }
 
 @Composable

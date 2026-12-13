@@ -2,6 +2,7 @@ package tribixbite.cleverkeys
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -146,6 +147,18 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         keyboardView.setKeyboard(keyboard)
         requestLayout()
         invalidate()
+    }
+
+    /**
+     * Clip to this view's own bounds. A lone key is shown by shifting and enlarging a full-width
+     * keyboard, so the keyboard's background would otherwise be painted far outside this view (an
+     * AndroidView does not clip its content in Compose).
+     */
+    override fun dispatchDraw(canvas: Canvas) {
+        canvas.save()
+        canvas.clipRect(0, 0, width, height)
+        super.dispatchDraw(canvas)
+        canvas.restore()
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true

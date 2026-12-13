@@ -3267,4 +3267,7 @@
     <string name="layout_visual_not_layout">This action cannot be stored in a layout</string>
     <string name="layout_visual_preview">Preview</string>
     <string name="layout_visual_preview_error">Preview unavailable: %1$s</string>
+    <string name="layout_visual_slot_variants">Variants (hold popup)</string>
+    <string name="layout_visual_variants_label">Variants</string>
+    <string name="layout_visual_variants_hint">One row per line, items separated by commas</string>
 </resources>

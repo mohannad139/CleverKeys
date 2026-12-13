@@ -140,6 +140,17 @@ object KeyDefinitionText {
         return KNOWN_FLAGS.filter { it in set } + set.filter { it !in KNOWN_FLAGS }
     }
 
+    /**
+     * A key's `variants` attribute (`a,b;c,d`: `;` separates the rows of the long-press grid, `,` the
+     * items of a row) as one row per line, for editing: `a,b` newline `c,d`.
+     */
+    fun variantsToLines(raw: String): String =
+        raw.split(';').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+
+    /** The `variants` attribute for text edited one row per line; empty when there is no row. */
+    fun linesToVariants(text: String): String =
+        text.lines().flatMap { it.split(';') }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(";")
+
     private fun unquote(pattern: Pattern, text: String, anyEscape: Boolean): String? {
         val m = pattern.matcher(text)
         if (!m.matches()) return null
