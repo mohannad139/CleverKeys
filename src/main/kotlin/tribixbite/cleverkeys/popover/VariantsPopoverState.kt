@@ -39,15 +39,17 @@ class VariantsPopoverState(
     val popupWidth: Float = keyW * maxCols
     val popupHeight: Float = keyH * grid.size
 
-    // Personal patch (not upstream): clamp the panel (and every cell, below) so it stays fully
-    // within [0, viewWidth] / [0, viewHeight] instead of always centering on the key — a key
-    // near either edge of the keyboard would otherwise push part of the popup off screen.
+    // Personal patch (not upstream): clamp the panel horizontally so it stays within
+    // [0, viewWidth] instead of always centering on the key — a key near either edge of the
+    // keyboard would otherwise push part of the popup off the (screen-width) keyboard view.
+    // No vertical clamp: local y=0 is the TOP OF THE KEYBOARD, not the top of the screen, so
+    // going negative (above the keyboard, into the app's own screen space) is the normal,
+    // correct way for the popup to extend upward — exactly like the subkey popover already
+    // does unclamped. [viewHeight] is kept as a parameter (unused here) only so old call sites
+    // that still pass it don't need to change.
     private val gridCenterX: Float = ((anchorLeft + anchorRight) / 2f)
         .coerceIn(popupWidth / 2f, (viewWidth - popupWidth / 2f).coerceAtLeast(popupWidth / 2f))
-    private val verticalShift: Float = run {
-        val idealTop = anchorTop - popupHeight
-        if (idealTop < 0f) -idealTop else 0f
-    }.coerceAtMost((viewHeight - anchorBottom).coerceAtLeast(0f))
+    private val verticalShift: Float = 0f
 
     val popupLeft: Float get() = gridCenterX - popupWidth / 2f
     val popupTop: Float get() = anchorTop - popupHeight + verticalShift
