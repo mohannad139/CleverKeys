@@ -61,6 +61,7 @@ fun LayoutVisualEditor(
     val mains = remember(xml) { runCatching { LayoutSubkeyXml.mainValues(xml) }.getOrNull() }
     var rowIndex by rememberSaveable { mutableStateOf(-1) }
     var keyIndex by rememberSaveable { mutableStateOf(-1) }
+    var showPreview by rememberSaveable { mutableStateOf(true) }
 
     Column(modifier = modifier) {
         if (counts == null || mains == null) {
@@ -73,6 +74,26 @@ fun LayoutVisualEditor(
             // The XML tab can change the structure under us: fall back to the nearest valid level.
             val row = if (rowIndex in counts.indices) rowIndex else -1
             val key = if (row >= 0 && keyIndex in 0 until counts[row]) keyIndex else -1
+            // The preview follows the level: the whole board, this row, or this key with its sublabels.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.layout_visual_preview),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = showPreview, onCheckedChange = { showPreview = it })
+            }
+            if (showPreview) {
+                val (target, maxHeight) = when {
+                    row < 0 -> PreviewTarget.Board to 200.dp
+                    key < 0 -> PreviewTarget.Row(row) to 90.dp
+                    else -> PreviewTarget.Key(row, key) to 150.dp
+                }
+                LayoutPreview(xml, target, maxHeight, Modifier.padding(horizontal = 8.dp))
+            }
             when {
                 row < 0 -> RowsList(xml, counts, mains, onXmlChange) { rowIndex = it; keyIndex = -1 }
                 key < 0 -> KeysList(xml, row, mains[row], onXmlChange, onBack = { rowIndex = -1 }) { keyIndex = it }

@@ -177,6 +177,33 @@ object LayoutSubkeyXml {
         return result
     }
 
+    /**
+     * A layout with only row [rowIndex] of [xml] (everything before the first row and after the last
+     * one is kept), for previewing that row alone.
+     *
+     * @throws IllegalArgumentException when the XML has no such row.
+     */
+    fun rowPreviewXml(xml: String, rowIndex: Int): String {
+        val rows = rowSpans(xml)
+        val row = rows.getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        return xml.substring(0, rows.first().span.start) +
+            xml.substring(row.span.start, row.span.end) +
+            xml.substring(rows.last().span.end)
+    }
+
+    /**
+     * A layout holding only key ([rowIndex], [keyIndex]) of [xml], alone in a taller row and without
+     * its `width` / `shift`, so a preview shows that one key large, with all its sublabels.
+     *
+     * @throws IllegalArgumentException when the XML has no such key.
+     */
+    fun keyPreviewXml(xml: String, rowIndex: Int, keyIndex: Int): String {
+        val key = keySpan(xml, rowIndex, keyIndex)
+        val startTagEnd = tagEnd(xml, key.start)
+        val startTag = withoutAttribute(withoutAttribute(xml.substring(key.start, startTagEnd), "width"), "shift")
+        return "<keyboard><row height=\"2.2\">" + startTag + xml.substring(startTagEnd, key.end) + "</row></keyboard>"
+    }
+
     /** A copy of row [rowIndex] right after it. */
     fun duplicateRow(xml: String, rowIndex: Int): String {
         val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")

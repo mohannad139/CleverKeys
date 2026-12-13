@@ -225,4 +225,24 @@ class LayoutSubkeyXmlTest {
             .containsExactly("a", "f", "d", "e").inOrder()
         assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.moveKeyTo(grid, 0, 0, 3) }
     }
+
+    // --- preview XML (one row / one key on its own) ---
+
+    @Test
+    fun aRowPreviewKeepsOnlyThatRow() {
+        val out = LayoutSubkeyXml.rowPreviewXml(grid, 1)
+        assertThat(LayoutSubkeyXml.rowCount(out)).isEqualTo(1)
+        assertThat(mains(out)).containsExactly(listOf("d"))
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.rowPreviewXml(grid, 5) }
+    }
+
+    @Test
+    fun aKeyPreviewIsOneKeyWithoutWidthAndShift() {
+        val out = LayoutSubkeyXml.keyPreviewXml(grid, 0, 1)
+        assertThat(LayoutSubkeyXml.keyCounts(out)).containsExactly(1)
+        val attrs = LayoutSubkeyXml.keyAttributes(out, 0, 0)
+        assertThat(attrs).containsEntry("c", "b")
+        assertThat(attrs).doesNotContainKey("width")
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.keyPreviewXml(grid, 0, 9) }
+    }
 }

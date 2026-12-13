@@ -3265,4 +3265,6 @@
     <string name="layout_visual_add_options">Add label and options…</string>
     <string name="layout_visual_pick_command">Pick a command…</string>
     <string name="layout_visual_not_layout">This action cannot be stored in a layout</string>
+    <string name="layout_visual_preview">Preview</string>
+    <string name="layout_visual_preview_error">Preview unavailable: %1$s</string>
 </resources>
