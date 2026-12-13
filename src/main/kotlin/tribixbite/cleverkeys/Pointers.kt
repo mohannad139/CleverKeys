@@ -2267,7 +2267,10 @@ class Pointers(
             anchorBottom = ptr.keyCenterY + halfH,
             grid = grid,
             viewWidth = metrics.viewWidth,
-            viewHeight = metrics.viewHeight,
+            // Personal patch (not upstream): no vertical clamp — metrics.viewHeight is just the
+            // keyboard's own (short) height, not the screen's, and the popup is meant to extend
+            // above the keyboard into the app's screen space when it needs to, exactly like the
+            // subkey popover already does unclamped.
         )
         state.track(ptr.lastX, ptr.lastY)
         ptr.flags = (ptr.flags and FLAG_P_DEFERRED_DOWN.inv()) or FLAG_P_VARIANTS_MODE
