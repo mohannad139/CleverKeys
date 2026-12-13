@@ -192,16 +192,21 @@ object LayoutSubkeyXml {
     }
 
     /**
-     * A layout holding only key ([rowIndex], [keyIndex]) of [xml], alone in a taller row and without
-     * its `width` / `shift`, so a preview shows that one key large, with all its sublabels.
+     * A layout holding only key ([rowIndex], [keyIndex]) of [xml], in a keyboard [keyboardWidth] units
+     * wide (the original layout's width) and in a row of the original row's height, so it draws at the
+     * key's real proportions. The key keeps its own `width` and loses its `shift`.
      *
      * @throws IllegalArgumentException when the XML has no such key.
      */
-    fun keyPreviewXml(xml: String, rowIndex: Int, keyIndex: Int): String {
-        val key = keySpan(xml, rowIndex, keyIndex)
+    fun keyPreviewXml(xml: String, rowIndex: Int, keyIndex: Int, keyboardWidth: Float): String {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        val key = row.keys.getOrNull(keyIndex) ?: throw IllegalArgumentException("No key $keyIndex in row $rowIndex")
+        val height = attributeValue(xml.substring(row.span.start, row.startTagEnd), "height")
+            ?.takeIf { it.trim().toFloatOrNull() != null } ?: "1"
         val startTagEnd = tagEnd(xml, key.start)
-        val startTag = withoutAttribute(withoutAttribute(xml.substring(key.start, startTagEnd), "width"), "shift")
-        return "<keyboard><row height=\"2.2\">" + startTag + xml.substring(startTagEnd, key.end) + "</row></keyboard>"
+        val startTag = withoutAttribute(xml.substring(key.start, startTagEnd), "shift")
+        return "<keyboard width=\"$keyboardWidth\"><row height=\"$height\">" +
+            startTag + xml.substring(startTagEnd, key.end) + "</row></keyboard>"
     }
 
     /** A copy of row [rowIndex] right after it. */

@@ -237,12 +237,13 @@ class LayoutSubkeyXmlTest {
     }
 
     @Test
-    fun aKeyPreviewIsOneKeyWithoutWidthAndShift() {
-        val out = LayoutSubkeyXml.keyPreviewXml(grid, 0, 1)
+    fun aKeyPreviewIsOneKeyAtItsRealProportions() {
+        val out = LayoutSubkeyXml.keyPreviewXml(grid, 0, 1, 10f)
         assertThat(LayoutSubkeyXml.keyCounts(out)).containsExactly(1)
         val attrs = LayoutSubkeyXml.keyAttributes(out, 0, 0)
         assertThat(attrs).containsEntry("c", "b")
-        assertThat(attrs).doesNotContainKey("width")
-        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.keyPreviewXml(grid, 0, 9) }
+        assertThat(attrs).containsEntry("width", "2")
+        assertThat(out).startsWith("<keyboard width=\"10.0\"><row height=\"1\">")
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.keyPreviewXml(grid, 0, 9, 10f) }
     }
 }
