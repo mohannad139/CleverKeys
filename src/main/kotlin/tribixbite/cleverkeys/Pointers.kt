@@ -2291,7 +2291,12 @@ class Pointers(
         ptr.variantsPopover = null
         _handler.onVariantsPopoverDismiss()
         if (state != null) {
-            val chosen = KeyValue.makeStringKey(state.highlightedValue())
+            // Personal patch (not upstream): resolve through the same special-key-name table
+            // the layout's own `c=`/subkey attributes use, so a variant written as a known key
+            // name (lowercase, e.g. "redo", "copy", "cut") runs that real action — exactly as
+            // if it had been that key's own value — instead of always typing it as literal text.
+            // Anything that isn't a recognised name still falls back to literal text, unchanged.
+            val chosen = KeyValue.getKeyByName(state.highlightedValue())
             _handler.onPointerDown(chosen, true)
             _handler.onPointerUp(chosen, ptr.modifiers)
         }
