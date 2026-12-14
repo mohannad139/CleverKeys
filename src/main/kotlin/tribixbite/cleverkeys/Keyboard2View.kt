@@ -1214,6 +1214,32 @@ class Keyboard2View @JvmOverloads constructor(
     private var _subkeyPopover: SubkeyPopoverState? = null
     private val _subkeyPopoverRenderer = SubkeyPopoverRenderer()
 
+    /** Personal patch (not upstream): the key's real on-screen center, computed the same way
+     *  [isPointWithinKeyWithTolerance] does for hit-testing — by walking the row to accumulate
+     *  this key's x and the rows above it to accumulate its y — rather than approximated from
+     *  wherever the finger happened to touch down. */
+    override fun keyCenter(key: KeyboardData.Key): FloatArray? {
+        val keyboard = _keyboard ?: return null
+        val tc = _tc ?: return null
+        val targetRow = keyboard.rows.firstOrNull { r -> r.keys.any { it === key } } ?: return null
+        var keyX = _marginLeft
+        for (k in targetRow.keys) {
+            if (k === key) {
+                val xLeft = keyX + key.shift * _keyWidth
+                val xRight = xLeft + key.width * _keyWidth
+                var rowTop = _config.snapshot.marginTop
+                for (row in keyboard.rows) {
+                    if (row == targetRow) break
+                    rowTop += (row.height + row.shift) * tc.row_height
+                }
+                val rowBottom = rowTop + targetRow.height * tc.row_height
+                return floatArrayOf((xLeft + xRight) / 2f, (rowTop + rowBottom) / 2f)
+            }
+            keyX += k.width * _keyWidth
+        }
+        return null
+    }
+
     override fun subkeyPopoverMetrics(key: KeyboardData.Key): SubkeyPopoverMetrics? {
         val keyboard = _keyboard ?: return null
         val tc = _tc ?: return null

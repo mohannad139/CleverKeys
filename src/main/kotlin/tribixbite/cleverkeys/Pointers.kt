@@ -2260,11 +2260,17 @@ class Pointers(
         val metrics = _handler.subkeyPopoverMetrics(ptr.key) ?: return
         val halfW = metrics.cellWidth / 2f
         val halfH = metrics.cellHeight / 2f
+        // Personal patch (not upstream): the key's real, fixed center — not ptr.keyCenterX/Y,
+        // which is only an approximation (the touch-down point) and so made the popup's
+        // position wobble with where exactly the finger first landed on the key.
+        val center = _handler.keyCenter(ptr.key)
+        val centerX = center?.get(0) ?: ptr.keyCenterX
+        val centerY = center?.get(1) ?: ptr.keyCenterY
         val state = tribixbite.cleverkeys.popover.VariantsPopoverState(
-            anchorLeft = ptr.keyCenterX - halfW,
-            anchorTop = ptr.keyCenterY - halfH,
-            anchorRight = ptr.keyCenterX + halfW,
-            anchorBottom = ptr.keyCenterY + halfH,
+            anchorLeft = centerX - halfW,
+            anchorTop = centerY - halfH,
+            anchorRight = centerX + halfW,
+            anchorBottom = centerY + halfH,
             grid = grid,
             viewWidth = metrics.viewWidth,
             // Personal patch (not upstream): no vertical clamp — metrics.viewHeight is just the
@@ -2922,6 +2928,13 @@ class Pointers(
         // ---- Personal patch (not upstream): the `variants` long-press grid popup. Mirrors the
         // subkey popover's show/update/dismiss shape, but for an arbitrary grid instead of the
         // 8 compass slots. ----
+
+        /** The key's real, fixed on-screen center — [row]/[col] geometry, not touch position —
+         *  or null when it can't be computed. Used to anchor the `variants` popup so its
+         *  position depends only on which key, never on where within it the finger first
+         *  landed (unlike [Pointer.keyCenterX]/[keyCenterY], which are a touch-point
+         *  approximation good enough for TrackPoint but not for this). */
+        fun keyCenter(key: KeyboardData.Key): FloatArray? = null
 
         /** A variants popup opened; draw [state] until [onVariantsPopoverDismiss]. */
         fun onVariantsPopoverShow(state: tribixbite.cleverkeys.popover.VariantsPopoverState) {}
