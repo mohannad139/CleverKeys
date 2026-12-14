@@ -458,6 +458,13 @@ object SuggestionBarPane {
         // Root container - NO gravity setting, just stack vertically
         val inputViewContainer = LinearLayout(context)
         inputViewContainer.orientation = LinearLayout.VERTICAL
+        // Personal patch (not upstream): let the keyboard view (added below, after the
+        // suggestion bar/topPane) draw outside its own measured bounds — specifically upward,
+        // over the suggestion bar — for the `variants` long-press popup on a key near the top
+        // row. Being added later already puts it on top of the suggestion bar in any
+        // overlapping area; clipChildren=false is what stops that overflow being cut off at
+        // the keyboard view's own top edge.
+        inputViewContainer.clipChildren = false
 
         // Create suggestion bar with theme
         val suggestionBar = if (theme != null) {
