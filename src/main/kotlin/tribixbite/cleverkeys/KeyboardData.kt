@@ -451,11 +451,14 @@ class KeyboardData private constructor(
                 val width = attribute_float(parser, "width", 1f)
                 val shift = attribute_float(parser, "shift", 0f)
                 val indication = parser.getAttributeValue(null, "indication")
-                // Personal patch (not upstream): `variants="a,b;c,d"` — `;` separates rows,
-                // `,` separates items within a row. See the `variants` field doc above.
+                // Personal patch (not upstream): `variants="a|b;c|d"` — `;` separates rows, `|`
+                // separates items within a row. `|` (not `,`) so a macro item — itself written
+                // as "key_def1,key_def2" — can be one whole variants cell without its own
+                // internal comma being mistaken for another cell boundary. See the `variants`
+                // field doc above.
                 val variants = parser.getAttributeValue(null, "variants")?.let { raw ->
                     raw.split(';')
-                        .map { row -> row.split(',').map { it.trim() }.filter { it.isNotEmpty() } }
+                        .map { row -> row.split('|').map { it.trim() }.filter { it.isNotEmpty() } }
                         .filter { it.isNotEmpty() }
                 }?.takeIf { it.isNotEmpty() }
                 // Per-key styling over the row's (KeyStyle precedence: key > row).
