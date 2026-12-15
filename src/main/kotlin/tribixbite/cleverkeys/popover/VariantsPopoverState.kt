@@ -46,7 +46,15 @@ class VariantsPopoverState(
     // to let this draw above the keyboard, over the suggestion bar, at full size.
     private val gridCenterX: Float = ((anchorLeft + anchorRight) / 2f)
         .coerceIn(popupWidth / 2f, (viewWidth - popupWidth / 2f).coerceAtLeast(popupWidth / 2f))
-    private val verticalShift: Float = 0f
+
+    /** Margin drawn around the whole panel on all four sides, a fraction of one cell's height so
+     *  it scales with the keyboard. Kept here (not in the view) so the panel can be shifted up by
+     *  exactly this amount: the panel's *bottom margin* then starts at the key's top edge instead
+     *  of overlapping the key. */
+    val outerMargin: Float = keyH * OUTER_MARGIN_FRACTION
+
+    // Lift the whole grid by the margin so the panel (grid + margin) sits fully above the key.
+    private val verticalShift: Float = -outerMargin
 
     val popupLeft: Float get() = gridCenterX - popupWidth / 2f
     val popupTop: Float get() = anchorTop - popupHeight + verticalShift
@@ -63,6 +71,11 @@ class VariantsPopoverState(
         val left = rowLeft + c * keyW
         val top = anchorTop - (r + 1) * keyH + verticalShift
         return floatArrayOf(left, top, left + keyW, top + keyH)
+    }
+
+    companion object {
+        /** Panel margin as a fraction of one cell's height (was 0.18; reduced). */
+        const val OUTER_MARGIN_FRACTION = 0.10f
     }
 
     /** Re-targets [highlightRow]/[highlightCol] to the cell nearest ([x], [y]); always succeeds

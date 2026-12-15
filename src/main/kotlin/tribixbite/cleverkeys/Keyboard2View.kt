@@ -2397,8 +2397,9 @@ class Keyboard2View @JvmOverloads constructor(
         // Personal patch (not upstream): a bigger, explicit margin around the whole panel on
         // all four sides (not just left/top/right as before, and not just the thin border-radius-
         // derived sliver) — a fraction of a cell's own height so it scales with the keyboard.
-        val cellH = state.popupHeight / state.grid.size
-        val outerMargin = cellH * 0.18f
+        // The margin now lives in the state, which also lifts the grid by the same amount so the
+        // bottom margin starts above the key rather than covering its top edge.
+        val outerMargin = state.outerMargin
         _tmpRect.set(
             state.popupLeft - outerMargin,
             state.popupTop - outerMargin,
