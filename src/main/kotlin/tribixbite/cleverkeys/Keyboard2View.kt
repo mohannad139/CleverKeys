@@ -2388,7 +2388,17 @@ class Keyboard2View @JvmOverloads constructor(
         panelPaint.color = _theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey
         val radius = tcKey.border_radius
         val pad = radius / 2f
-        _tmpRect.set(state.popupLeft - pad, state.popupTop - pad, state.popupLeft + state.popupWidth + pad, state.popupBottom)
+        // Personal patch (not upstream): a bigger, explicit margin around the whole panel on
+        // all four sides (not just left/top/right as before, and not just the thin border-radius-
+        // derived sliver) — a fraction of a cell's own height so it scales with the keyboard.
+        val cellH = state.popupHeight / state.grid.size
+        val outerMargin = cellH * 0.18f
+        _tmpRect.set(
+            state.popupLeft - outerMargin,
+            state.popupTop - outerMargin,
+            state.popupLeft + state.popupWidth + outerMargin,
+            state.popupBottom + outerMargin,
+        )
         canvas.drawRoundRect(_tmpRect, radius, radius, panelPaint)
 
         val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG)
