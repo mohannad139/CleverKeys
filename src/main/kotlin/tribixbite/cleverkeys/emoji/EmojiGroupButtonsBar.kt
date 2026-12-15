@@ -26,7 +26,7 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
         // Add clock button for recently used emojis
         addView(
             EmojiGroupButton(context, EmojiGridView.GROUP_LAST_USE, "\uD83D\uDD59"),
-            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+            LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
         )
 
         // Add group buttons for each emoji category
@@ -34,7 +34,7 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
             val first = Emoji.getEmojisByGroup(i)[0]
             addView(
                 EmojiGroupButton(context, i, first.kv().getString()),
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
+                LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
             )
         }
     }
@@ -48,9 +48,17 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
 
     private fun getEmojiGrid(): EmojiGridView {
         return emojiGrid ?: run {
-            val grid = (parent as ViewGroup).findViewById<EmojiGridView>(R.id.emoji_grid)
-            emojiGrid = grid
-            grid
+            // The bar now sits inside the pane's bottom row, not directly under the pane root
+            // (it used to be a sibling of the grid's frame): walk up until the grid is found.
+            var ancestor = parent
+            var grid: EmojiGridView? = null
+            while (grid == null && ancestor is ViewGroup) {
+                grid = ancestor.findViewById(R.id.emoji_grid)
+                ancestor = ancestor.parent
+            }
+            val found = checkNotNull(grid) { "emoji_grid not found above the category bar" }
+            emojiGrid = found
+            found
         }
     }
 
@@ -69,6 +77,15 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
 
         init {
             text = EmojiCompatGlyphs.process(symbol)
+            // Personal patch: the tabs now share the bottom row with three buttons, so they are a
+            // little smaller and have no padding/minimum size of their own (a Button's default
+            // 64dp minWidth/48dp minHeight would not fit the row).
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+            setPadding(0, 0, 0, 0)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
             setOnTouchListener(this)
         }
 

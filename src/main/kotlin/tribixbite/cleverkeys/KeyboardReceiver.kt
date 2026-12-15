@@ -488,11 +488,14 @@ class KeyboardReceiver(
                     applyRuntimeThemeToPane(
                         it,
                         searchBarId = R.id.emoji_search_bar,
-                        groupBarId = R.id.emoji_group_buttons,
+                        groupBarId = R.id.emoji_bottom_bar,
                         searchInputId = R.id.emoji_search_input,
                         gridId = R.id.emoji_grid,
                         noResultsId = R.id.emoji_no_results,
-                        labelViewIds = intArrayOf(R.id.emoji_search_clear, R.id.emoji_close_button),
+                        labelViewIds = intArrayOf(
+                            R.id.emoji_search_clear, R.id.emoji_close_button,
+                            R.id.emoji_search_button, R.id.emoji_keyboard_button, R.id.emoji_delete_button,
+                        ),
                     )
                 }
 
@@ -521,6 +524,13 @@ class KeyboardReceiver(
                     // #41 v10: Close button callback to return to keyboard
                     emojiSearchManager?.setOnCloseCallback {
                         handle_event_key(KeyValue.Event.SWITCH_BACK_EMOJI)
+                    }
+
+                    // Bottom row's search button: same effect as tapping the search field
+                    // (focus it; the keys come back below the pane for typing).
+                    emojiSearchManager?.setOnSearchCallback {
+                        emojiSearchManager?.focusSearch()
+                        onPaneTextFieldTouched()
                     }
                 }
             }

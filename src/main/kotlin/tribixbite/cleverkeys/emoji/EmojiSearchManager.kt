@@ -4,6 +4,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.view.View
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
@@ -30,6 +31,11 @@ class EmojiSearchManager {
     private var emojiGrid: EmojiGridView? = null
     private var groupButtonsBar: EmojiGroupButtonsBar? = null
 
+    // Bottom row (right to left: delete, back to the keys, search).
+    private var searchButton: View? = null
+    private var keyboardButton: View? = null
+    private var deleteButton: View? = null
+
     private var isInitialized = false
     private var textWatcher: TextWatcher? = null
 
@@ -38,6 +44,12 @@ class EmojiSearchManager {
 
     // Callback to close emoji pane and return to keyboard
     private var onCloseCallback: (() -> Unit)? = null
+
+    // Callback for the bottom row's search button: bring the keys back and focus the search field
+    private var onSearchCallback: (() -> Unit)? = null
+
+    // Key repeat of the delete button (hold to keep deleting)
+    private var deleteRepeat: Runnable? = null
 
     /**
      * Initialize the search manager with views from the emoji pane.
@@ -50,10 +62,14 @@ class EmojiSearchManager {
         noResultsView = emojiPane.findViewById(R.id.emoji_no_results)
         emojiGrid = emojiPane.findViewById(R.id.emoji_grid)
         groupButtonsBar = emojiPane.findViewById(R.id.emoji_group_buttons)
+        searchButton = emojiPane.findViewById(R.id.emoji_search_button)
+        keyboardButton = emojiPane.findViewById(R.id.emoji_keyboard_button)
+        deleteButton = emojiPane.findViewById(R.id.emoji_delete_button)
 
         setupTextWatcher()
         setupClearButton()
         setupCloseButton()
+        setupBottomRow()
 
         isInitialized = true
         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d(TAG, "EmojiSearchManager initialized")
@@ -64,6 +80,66 @@ class EmojiSearchManager {
      */
     fun setOnCloseCallback(callback: () -> Unit) {
         onCloseCallback = callback
+    }
+
+    /**
+     * Set the callback of the bottom row's search button (brings the keys back and focuses the
+     * search field, as tapping the field itself does).
+     */
+    fun setOnSearchCallback(callback: () -> Unit) {
+        onSearchCallback = callback
+    }
+
+    /**
+     * The bottom row: search (like tapping the field), back to the keys (like the close arrow)
+     * and delete (backspace in the app's text, held = repeating).
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun setupBottomRow() {
+        searchButton?.setOnClickListener { onSearchCallback?.invoke() }
+        keyboardButton?.setOnClickListener { onCloseCallback?.invoke() }
+        deleteButton?.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.isPressed = true
+                    deleteInApp(isRepeat = false)
+                    val repeat = object : Runnable {
+                        override fun run() {
+                            deleteInApp(isRepeat = true)
+                            v.postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
+                        }
+                    }
+                    deleteRepeat = repeat
+                    v.postDelayed(repeat, DELETE_REPEAT_DELAY_MS)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.isPressed = false
+                    stopDeleteRepeat(v)
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun stopDeleteRepeat(v: View? = deleteButton) {
+        deleteRepeat?.let { v?.removeCallbacks(it) }
+        deleteRepeat = null
+    }
+
+    /**
+     * Backspace in the app's text (not in the search field): routing to the search field is
+     * switched off for the key, as for an emoji picked from the grid, then back on.
+     */
+    private fun deleteInApp(isRepeat: Boolean) {
+        val handler = Config.globalConfig().handler ?: return
+        onEmojiSelected()
+        try {
+            handler.key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY, isRepeat)
+        } finally {
+            onEmojiInserted()
+        }
     }
 
     /**
@@ -352,6 +428,11 @@ class EmojiSearchManager {
      * Clean up resources.
      */
     fun cleanup() {
+        stopDeleteRepeat()
+        searchButton = null
+        keyboardButton = null
+        deleteButton = null
+        onSearchCallback = null
         textWatcher?.let { searchInput?.removeTextChangedListener(it) }
         textWatcher = null
         searchInput = null
@@ -367,5 +448,7 @@ class EmojiSearchManager {
 
     companion object {
         private const val TAG = "EmojiSearchManager"
+        private const val DELETE_REPEAT_DELAY_MS = 400L
+        private const val DELETE_REPEAT_INTERVAL_MS = 50L
     }
 }

@@ -63,15 +63,7 @@
 
   </LinearLayout>
 
-  <!-- Category buttons -->
-  <tribixbite.cleverkeys.EmojiGroupButtonsBar
-      android:id="@+id/emoji_group_buttons"
-      android:orientation="horizontal"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:background="?attr/colorKey"/>
-
-  <!-- Divider between categories and emoji grid -->
+  <!-- Divider between the search bar and the emoji grid -->
   <View
       android:layout_width="match_parent"
       android:layout_height="1dp"
@@ -108,6 +100,72 @@
 
   </FrameLayout>
 
-  <!-- Note: Bottom row keyboard removed - main keyboard is visible below content pane -->
+  <!-- Divider between the emoji grid and the bottom row -->
+  <View
+      android:layout_width="match_parent"
+      android:layout_height="1dp"
+      android:background="?attr/clipboard_divider_color"/>
+
+  <!-- Personal patch (not upstream): bottom row. Right to left: delete, back to the keys, search;
+       the rest of the row is the emoji categories. Forced LTR so "right" stays the screen's right
+       whatever the system language (the keyboard itself is not mirrored). -->
+  <LinearLayout
+      android:id="@+id/emoji_bottom_bar"
+      android:layout_width="match_parent"
+      android:layout_height="44dp"
+      android:orientation="horizontal"
+      android:layoutDirection="ltr"
+      android:gravity="center_vertical"
+      android:background="?attr/colorKey">
+
+    <!-- Category buttons (fill what the three buttons leave) -->
+    <tribixbite.cleverkeys.EmojiGroupButtonsBar
+        android:id="@+id/emoji_group_buttons"
+        android:orientation="horizontal"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="?attr/colorKey"/>
+
+    <ImageButton
+        android:id="@+id/emoji_search_button"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:src="@android:drawable/ic_menu_search"
+        android:tint="?attr/colorLabel"
+        tools:ignore="UseAppTint"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/emoji_search_hint"
+        android:scaleType="centerInside"
+        android:padding="10dp" />
+
+    <Button
+        android:id="@+id/emoji_keyboard_button"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:padding="0dp"
+        android:text="ABC"
+        tools:ignore="HardcodedText"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:textColor="?attr/colorLabel"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/emoji_close" />
+
+    <ImageButton
+        android:id="@+id/emoji_delete_button"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:src="@drawable/ic_emoji_backspace"
+        android:tint="?attr/colorLabel"
+        tools:ignore="UseAppTint"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/key_descr_backspace"
+        android:scaleType="centerInside"
+        android:padding="10dp" />
+
+  </LinearLayout>
 
 </LinearLayout>
