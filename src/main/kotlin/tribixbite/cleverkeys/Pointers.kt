@@ -483,7 +483,7 @@ class Pointers(
                     val navKey = getNearestKeyAtDirection(ptr, direction)
                     if (navKey != null) {
                         if (BuildConfig.ENABLE_VERBOSE_LOGGING) Log.d("Pointers", "Path: Null-key0 nav swipe, direction=$direction, key=$navKey")
-                        _handler.onPointerDown(navKey, true)
+                        pointerDownOnce(ptr, navKey, true)
                         clearLatched(notify = false) // the key's release redraws ([clearLatched])
                         removePtr(ptr)
                         _handler.onPointerUp(navKey, ptr.modifiers)
@@ -1048,6 +1048,7 @@ class Pointers(
         // OR in handleLongPress if key repeat triggers
         if (!mightBeSwipe && !hasNavSubkeys && !isBackspace) {
             _handler.onPointerDown(value, false)
+            ptr.downVibrated = true
         }
     }
 
@@ -1372,7 +1373,7 @@ class Pointers(
                         ptr.value = subkeyValue
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         startSliding(ptr, x, adjustedY, dx, dy, subkeyValue)
-                        _handler.onPointerDown(subkeyValue, true)
+                        pointerDownOnce(ptr, subkeyValue, true)
                         return
                     }
                     // A gesture that may still be a WORD swipe (letter start, swipe typing on)
@@ -1389,7 +1390,7 @@ class Pointers(
                         ptr.flags = pointer_flags_of_kv(subkeyValue, snap)
                         // The gesture is decided: drop the path so no swipe trail outlives it.
                         _swipeRecognizer.reset()
-                        _handler.onPointerDown(subkeyValue, true)
+                        pointerDownOnce(ptr, subkeyValue, true)
                         return
                     }
                     else -> {
@@ -2388,7 +2389,7 @@ class Pointers(
         // after, it took that Shift too: lowercase letters at a sentence start (Saga, 2026-11-25).
         // Spent after the key's DOWN and unannounced, as a tap's are ([clearLatched]): the DOWN
         // redraws with the modifiers, so announced before it they reached the app released.
-        _handler.onPointerDown(gestureValue, false)
+        pointerDownOnce(ptr, gestureValue, false)
         clearLatched(notify = false)
         _handler.onPointerUp(gestureValue, ptr.modifiers)
         _swipeRecognizer.reset()
@@ -2456,6 +2457,15 @@ class Pointers(
             KeyValue.Editing.CURSOR_LEFT_CHAR, KeyValue.Editing.CURSOR_RIGHT_CHAR -> true
             else -> false
         }
+    }
+
+    /**
+     * The key-down for a swipe or short gesture of [ptr]: one vibration per typed key. A key that
+     * went down at touch (non-deferred) already vibrated then, so its swipe-time down is silent;
+     * a deferred one has not vibrated yet and does it here.
+     */
+    private fun pointerDownOnce(ptr: Pointer, k: KeyValue?, isSwipe: Boolean) {
+        if (ptr.downVibrated) _handler.onPointerDownQuiet(k, isSwipe) else _handler.onPointerDown(k, isSwipe)
     }
 
     /** Check if a KeyValue is a backspace/delete key. */
@@ -2570,6 +2580,13 @@ class Pointers(
          */
         val snap: ConfigSnapshot
     ) {
+        /**
+         * True once this finger's key going down has vibrated (a plain press, delivered at touch
+         * down). A swipe that then picks a subkey must not vibrate a second time: see
+         * [pointerDownOnce]. Stays false while the down is deferred, so that case vibrates once, when
+         * the key finally acts.
+         */
+        var downVibrated: Boolean = false
         /** Last known X position. */
         var lastX: Float = downX
         /** Last known Y position. */
@@ -2855,6 +2872,14 @@ class Pointers(
          * up events.
          */
         fun onPointerDown(k: KeyValue?, isSwipe: Boolean)
+
+        /**
+         * Like [onPointerDown] but without a haptic: the same finger already vibrated when its key
+         * went down. A handler that does not vibrate needs no override.
+         */
+        fun onPointerDownQuiet(k: KeyValue?, isSwipe: Boolean) {
+            onPointerDown(k, isSwipe)
+        }
 
         /**
          * Key is released. [k] is the key that was returned by

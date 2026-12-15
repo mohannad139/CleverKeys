@@ -855,6 +855,12 @@ class Keyboard2View @JvmOverloads constructor(
         vibrate()
     }
 
+    override fun onPointerDownQuiet(k: KeyValue?, isSwipe: Boolean) {
+        updateFlags()
+        _config.handler?.key_down(k, isSwipe)
+        invalidate()
+    }
+
     override fun onPointerUp(k: KeyValue?, mods: Pointers.Modifiers) {
         // [key_up] must be called before [updateFlags]. The latter might disable flags.
         _config.handler?.key_up(k, mods)
