@@ -11,7 +11,7 @@ Two catalogue commands (Events category), assignable to any short swipe, popover
 |---|---|---|
 | `minimize_bar` | `Event.MINIMIZE_BAR` | The input view becomes a 30 dp full-width strip with an up chevron, in the keyboard background colour. The app is resized to sit above it. |
 | `minimize_fab` | `Event.MINIMIZE_FAB` | The input view becomes a 52 dp round button with an up chevron at the end side (right in LTR, left in RTL), 12 dp from the edges. The app gets the whole screen. Touches anywhere except the button pass through to the app. |
-| `hide_keyboard` | `Event.HIDE_KEYBOARD` | gh #175's explicit dismiss ("⌄"): hides the keyboard (`requestHideSelf(0)`). Not a minimized state; the next show is the full keyboard. |
+| `hide_keyboard` | `Event.HIDE_KEYBOARD` | gh #175's explicit dismiss (keyboard-with-down-triangle glyph U+E224): hides the keyboard (`requestHideSelf(0)`). Not a minimized state; the next show is the full keyboard. |
 
 - Tapping the bar or button restores the full keyboard (haptic tick).
 - Minimizing lasts while the keyboard stays shown. When the keyboard is hidden (`onFinishInputView`), the full view is put back in the input window at once, so its next appearance is full size. (Until 2026-10-08 `reset()` only cleared the style: the bar or button stayed the live view with nothing to expand, and a tap on it did nothing until the next `onStartInputView`.)

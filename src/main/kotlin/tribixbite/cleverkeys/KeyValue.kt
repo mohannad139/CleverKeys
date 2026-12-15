@@ -742,7 +742,7 @@ class KeyValue private constructor(
             // gh #175: collapse the keyboard to a thin bar / a floating button.
             "minimize_bar" -> eventKey("▁", Event.MINIMIZE_BAR, 0)
             "minimize_fab" -> eventKey("◉", Event.MINIMIZE_FAB, 0)
-            "hide_keyboard" -> eventKey("⌄", Event.HIDE_KEYBOARD, 0)
+            "hide_keyboard" -> eventKey(0xE224, Event.HIDE_KEYBOARD, FLAG_SMALLER_FONT)
             // Step through Theme Manager's themes from the current one, applying each.
             "theme_next" -> eventKey("◐+", Event.THEME_NEXT, FLAG_SMALLER_FONT)
             "theme_previous" -> eventKey("◐−", Event.THEME_PREVIOUS, FLAG_SMALLER_FONT)
