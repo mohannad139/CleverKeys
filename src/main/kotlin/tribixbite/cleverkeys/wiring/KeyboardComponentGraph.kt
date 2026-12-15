@@ -487,7 +487,7 @@ object SuggestionBarPane {
         scrollView.addView(suggestionBar)
 
         // Create content pane container (for clipboard/emoji)
-        val contentPaneContainer = FrameLayout(context)
+        val contentPaneContainer = PaneHostLayout(context)
 
         // Calculate suggestion bar height
         val suggestionBarHeight = TypedValue.applyDimension(

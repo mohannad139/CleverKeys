@@ -92,6 +92,10 @@ class KeyboardReceiver(
     // Track if content pane is showing (to reset on keyboard hide)
     private var isContentPaneShowing: Boolean = false
 
+    // Personal change (not upstream): an open pane takes the keys' place instead of stacking above
+    // them. True while the keys are hidden for it; the pane is then as tall as suggestion bar + keys.
+    private var keyboardHiddenForPane: Boolean = false
+
     /** The open pane's container is out of layout for a rotation ([suspendOpenPaneLayout]). */
     private var paneLayoutSuspended: Boolean = false
 
@@ -128,6 +132,7 @@ class KeyboardReceiver(
     ) {
         this.emojiPane = emojiPane
         this.contentPaneContainer = contentPaneContainer
+        (contentPaneContainer as? PaneHostLayout)?.onTextFieldTouched = { onPaneTextFieldTouched() }
         this.topPane = topPane
         this.scrollView = scrollView
         this.suggestionBarHeight = suggestionBarHeight
@@ -204,14 +209,67 @@ class KeyboardReceiver(
      * Give the open pane (every child of [contentPaneContainer], each sized with an explicit
      * height by its opener) and [topPane] the new [height].
      */
-    private fun resizeOpenPane(height: Int) {
+    private fun resizeOpenPane(requestedHeight: Int) {
         val top = topPane ?: return
         val content = contentPaneContainer ?: return
         val scroll = scrollView ?: return
+        // While the keys are hidden the pane keeps the keyboard's own footprint, whatever the caller
+        // (a rotation, the pane-height cap) asks for.
+        val height = if (keyboardHiddenForPane) replacedPaneHeight() else requestedHeight
         for (i in 0 until content.childCount) {
             content.getChildAt(i)?.layoutParams = paneLayoutParams(height)
         }
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, height)
+    }
+
+    /** The height of the keys, measured when they are hidden or not laid out yet. */
+    private fun keyboardHeightPx(): Int {
+        val kb = keyboardView
+        if (kb.visibility == View.VISIBLE && kb.height > 0) return kb.height
+        val width = if (kb.width > 0) kb.width else context.resources.displayMetrics.widthPixels
+        kb.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        return kb.measuredHeight
+    }
+
+    /** What the suggestion bar and the keys take together: the height of a pane that replaces both. */
+    private fun replacedPaneHeight(): Int = suggestionBarHeight + keyboardHeightPx()
+
+    /**
+     * Hide the keys and give the open pane their place (and the suggestion bar's), so the whole
+     * keyboard keeps its height instead of growing by the pane's. Left stacked when the keys are
+     * not shown for another reason, or not measured yet.
+     */
+    private fun showInPlaceOfKeyboard() {
+        if (keyboardHiddenForPane) {
+            resizeOpenPane(effectivePaneHeight())
+            return
+        }
+        val kb = keyboardView
+        if (kb.visibility != View.VISIBLE || keyboardHeightPx() <= 0) return
+        keyboardHiddenForPane = true
+        resizeOpenPane(effectivePaneHeight())
+        kb.visibility = View.GONE
+    }
+
+    /** Put the keys back after a pane that replaced them (a no-op when it did not). */
+    private fun restoreKeyboardAfterPane() {
+        if (!keyboardHiddenForPane) return
+        keyboardHiddenForPane = false
+        keyboardView.visibility = View.VISIBLE
+    }
+
+    /**
+     * A text field of the open pane (the search box, a clipboard entry) was tapped: typing there goes
+     * through the keys, so they come back below the pane, as it used to be, until the pane closes.
+     */
+    private fun onPaneTextFieldTouched() {
+        if (!keyboardHiddenForPane || !isContentPaneShowing) return
+        keyboardHiddenForPane = false
+        keyboardView.visibility = View.VISIBLE
+        resizeOpenPane(effectivePaneHeight())
     }
 
     /**
@@ -227,6 +285,7 @@ class KeyboardReceiver(
         resumeOpenPaneLayout()
         SuggestionBarPane.switchToContentPaneMode(top, content, scroll, effectivePaneHeight())
         isContentPaneShowing = true
+        showInPlaceOfKeyboard()
     }
 
     /**
@@ -237,6 +296,7 @@ class KeyboardReceiver(
         // CRITICAL: Always reset state flag, even if views are null
         // Otherwise toggle logic will think pane is still showing
         isContentPaneShowing = false
+        restoreKeyboardAfterPane()
 
         val top = topPane
         val content = contentPaneContainer
