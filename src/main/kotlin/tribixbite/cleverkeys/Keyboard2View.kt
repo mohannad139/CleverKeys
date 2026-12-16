@@ -172,6 +172,9 @@ class Keyboard2View @JvmOverloads constructor(
     private var _insets_right = 0
     private var _insets_bottom = 0
 
+    /** The bottom system-bar inset the keys keep clear of (what a pane in their place must too). */
+    val bottomInsetPx: Int get() = _insets_bottom
+
     private lateinit var _theme: Theme
     private var _tc: Theme.Computed? = null
     private lateinit var _themeCache: LruCache<String, Theme.Computed>

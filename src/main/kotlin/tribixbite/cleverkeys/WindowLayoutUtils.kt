@@ -255,10 +255,30 @@ object WindowLayoutUtils {
                 .also { pane.setTag(R.id.pane_base_padding, it) }
         pane.setOnApplyWindowInsetsListener { v, insets ->
             val side = readSystemBarInsets(insets)
-            v.setPadding(base[0] + side.left, base[1], base[2] + side.right, base[3])
+            // Personal patch: a pane that takes the keys' place also owns the bottom inset (the
+            // system bar) - see [padPaneBottom]. Without a provider the keys below own it.
+            @Suppress("UNCHECKED_CAST")
+            val bottomFor = v.getTag(R.id.pane_bottom_inset_provider) as? ((Int) -> Int)
+            val bottom = bottomFor?.invoke(side.bottom) ?: 0
+            v.setPadding(base[0] + side.left, base[1], base[2] + side.right, base[3] + bottom)
             insets
         }
         // A pane added after the window's last inset dispatch would otherwise wait for the next one.
+        pane.requestApplyInsets()
+    }
+
+    /**
+     * Personal addition (not upstream): make an open [pane] pad its bottom by the system bar's
+     * inset. A pane normally sits above the keys, which own that inset; while it takes the
+     * keys' place nothing is below it, and its bottom row ended up behind the navigation bar.
+     * [bottomFor] gets the bottom inset of the dispatch that is being applied and returns the
+     * padding to use (0 while the keys are shown below the pane again). Works with the listener
+     * [keepPaneClearOfSideInsets] installs, so call that first; re-applies the insets so a
+     * change of the provider's answer takes effect now.
+     */
+    @JvmStatic
+    fun padPaneBottom(pane: View, bottomFor: (Int) -> Int) {
+        pane.setTag(R.id.pane_bottom_inset_provider, bottomFor)
         pane.requestApplyInsets()
     }
 

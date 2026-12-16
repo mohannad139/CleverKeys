@@ -252,6 +252,7 @@ class KeyboardReceiver(
         keyboardHiddenForPane = true
         resizeOpenPane(effectivePaneHeight())
         kb.visibility = View.GONE
+        refreshPaneInsets()
     }
 
     /** Put the keys back after a pane that replaced them (a no-op when it did not). */
@@ -259,6 +260,23 @@ class KeyboardReceiver(
         if (!keyboardHiddenForPane) return
         keyboardHiddenForPane = false
         keyboardView.visibility = View.VISIBLE
+    }
+
+    /**
+     * The bottom padding a pane that carries its own controls at its bottom needs now: the system
+     * bar's inset while the pane stands in for the keys, none once the keys are back below it
+     * (they own it then). [dispatched] is the inset of the dispatch being applied; the keys' own
+     * value stands in when that is 0 (an inset that has not arrived yet).
+     */
+    private fun paneBottomInset(dispatched: Int): Int {
+        if (!keyboardHiddenForPane) return 0
+        return if (dispatched > 0) dispatched else keyboardView.bottomInsetPx
+    }
+
+    /** Re-applies the insets to the open pane(s): [paneBottomInset] answers differently now. */
+    private fun refreshPaneInsets() {
+        val content = contentPaneContainer ?: return
+        for (i in 0 until content.childCount) content.getChildAt(i)?.requestApplyInsets()
     }
 
     /**
@@ -270,6 +288,7 @@ class KeyboardReceiver(
         keyboardHiddenForPane = false
         keyboardView.visibility = View.VISIBLE
         resizeOpenPane(effectivePaneHeight())
+        refreshPaneInsets()
     }
 
     /**
@@ -480,7 +499,12 @@ class KeyboardReceiver(
                 pane?.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(pane)
                 // Keep the pane's controls out of the display cutout / side bars, like the keys.
-                pane?.let { WindowLayoutUtils.keepPaneClearOfSideInsets(it) }
+                pane?.let {
+                    WindowLayoutUtils.keepPaneClearOfSideInsets(it)
+                    // The emoji pane's bottom row (delete / back / search / categories) must not
+                    // sit behind the navigation bar while the pane stands in for the keys.
+                    WindowLayoutUtils.padPaneBottom(it) { fresh -> paneBottomInset(fresh) }
+                }
                 showContentPane()
 
                 // H-3: runtime (custom/decorative) themes need a programmatic repaint
