@@ -2389,12 +2389,26 @@ class Keyboard2View @JvmOverloads constructor(
     }
 
     /**
+     * Personal patch (not upstream): the colour of the `variants` panel (the margin around its
+     * cells), the keyboard's own colour set apart from it: a little darker on a light theme, a
+     * little lighter on a dark one, so the panel stands out from the keys behind it in both. The
+     * theme counts as light when [base] is, whatever the system's day/night mode says.
+     */
+    private fun variantsPanelColor(base: Int): Int {
+        val light = androidx.core.graphics.ColorUtils.calculateLuminance(base) > 0.5
+        val target = if (light) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+        val shifted = androidx.core.graphics.ColorUtils.blendARGB(base, target, VARIANTS_PANEL_SHIFT)
+        // Only the colour moves; a see-through theme colour stays as see-through as it was.
+        return androidx.core.graphics.ColorUtils.setAlphaComponent(shifted, android.graphics.Color.alpha(base))
+    }
+
+    /**
      * Personal patch (not upstream): draws the `variants` long-press grid — a panel of
      * [state.grid]'s rows×cols directly above the key, the highlighted cell picked out.
      */
     private fun drawVariantsPopover(canvas: Canvas, state: tribixbite.cleverkeys.popover.VariantsPopoverState, tcKey: Theme.Computed.Key) {
         val panelPaint = _previewFillPaint
-        panelPaint.color = _theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey
+        panelPaint.color = variantsPanelColor(_theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey)
         val radius = tcKey.border_radius
         val pad = radius / 2f
         // Personal patch (not upstream): a bigger, explicit margin around the whole panel on
@@ -3034,6 +3048,9 @@ class Keyboard2View @JvmOverloads constructor(
     // Pinned by DeadPlumbingDriftTest.
 
     companion object {
+        /** How far the `variants` panel's colour moves from the keyboard's (0 = none, 1 = black/white). */
+        private const val VARIANTS_PANEL_SHIFT = 0.12f
+
         private var _currentWhat = 0
         private val _tmpRect = RectF()
         /** Key-press preview paints (a look's), allocated once. */
