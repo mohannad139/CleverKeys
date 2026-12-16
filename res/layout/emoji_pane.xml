@@ -132,7 +132,7 @@
         android:id="@+id/emoji_search_button"
         android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:src="@android:drawable/ic_menu_search"
+        android:src="@drawable/ic_emoji_search"
         android:tint="?attr/colorLabel"
         tools:ignore="UseAppTint"
         android:background="?android:attr/selectableItemBackgroundBorderless"
@@ -140,20 +140,17 @@
         android:scaleType="centerInside"
         android:padding="10dp" />
 
-    <Button
+    <ImageButton
         android:id="@+id/emoji_keyboard_button"
         android:layout_width="44dp"
         android:layout_height="match_parent"
-        android:minWidth="0dp"
-        android:minHeight="0dp"
-        android:padding="0dp"
-        android:text="ABC"
-        tools:ignore="HardcodedText"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:textColor="?attr/colorLabel"
+        android:src="@drawable/ic_emoji_keyboard"
+        android:tint="?attr/colorLabel"
+        tools:ignore="UseAppTint"
         android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/emoji_close" />
+        android:contentDescription="@string/emoji_close"
+        android:scaleType="centerInside"
+        android:padding="10dp" />
 
     <ImageButton
         android:id="@+id/emoji_delete_button"
