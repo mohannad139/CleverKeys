@@ -3,15 +3,15 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
-import android.view.MotionEvent
-import android.view.View
 import android.view.ViewGroup
 import android.annotation.SuppressLint
 import android.widget.Button
 import android.widget.LinearLayout
 
 /**
- * Horizontal bar displaying emoji group category buttons.
+ * Horizontal bar displaying emoji group category buttons. Every button is as wide as the pane's
+ * other bottom-row buttons ([BUTTON_WIDTH_DP]); the bar is as wide as they all need, and its
+ * scroller in `emoji_pane.xml` lets the row slide sideways when they do not fit.
  *
  * #41 v4: Category selection now clears search query via EmojiSearchManager.
  */
@@ -22,11 +22,12 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
     init {
         orientation = HORIZONTAL
         Emoji.init(context.resources)
+        val buttonWidth = (BUTTON_WIDTH_DP * context.resources.displayMetrics.density).toInt()
 
         // Add clock button for recently used emojis
         addView(
             EmojiGroupButton(context, EmojiGridView.GROUP_LAST_USE, "\uD83D\uDD59"),
-            LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+            LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT)
         )
 
         // Add group buttons for each emoji category
@@ -34,7 +35,7 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
             val first = Emoji.getEmojisByGroup(i)[0]
             addView(
                 EmojiGroupButton(context, i, first.kv().getString()),
-                LayoutParams(0, LayoutParams.MATCH_PARENT, 1f)
+                LayoutParams(buttonWidth, LayoutParams.MATCH_PARENT)
             )
         }
     }
@@ -66,37 +67,44 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
      * A category tab. A plain [Button], not `AppCompatButton`: the IME's theme is never a
      * Theme.AppCompat, so each AppCompat tab logged a `ThemeUtils` error. Its emoji goes
      * through EmojiCompat explicitly, as the grid's cells do.
+     *
+     * It picks its group on click (touch up), not on touch down: the row scrolls sideways, and a
+     * drag that starts on a tab must scroll, not switch the category.
      */
     @SuppressLint("AppCompatCustomView") // AppCompat cannot work in the IME's theme
     inner class EmojiGroupButton(
         context: Context,
         private val groupId: Int,
         symbol: String
-    ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0),
-        View.OnTouchListener {
+    ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0) {
 
         init {
             text = EmojiCompatGlyphs.process(symbol)
-            // Personal patch: the tabs now share the bottom row with three buttons, so they are a
-            // little smaller and have no padding/minimum size of their own (a Button's default
-            // 64dp minWidth/48dp minHeight would not fit the row).
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20f)
             setPadding(0, 0, 0, 0)
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
-            setOnTouchListener(this)
-        }
-
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            if (event.action != MotionEvent.ACTION_DOWN) {
-                return false
+            // The same see-through ripple as the bottom row's other buttons, so the row's own
+            // background (the theme's key colour) shows behind every tab alike.
+            val ripple = android.util.TypedValue()
+            if (this.context.theme.resolveAttribute(
+                    android.R.attr.selectableItemBackgroundBorderless, ripple, true) && ripple.resourceId != 0) {
+                setBackgroundResource(ripple.resourceId)
+            } else {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
             }
-            // Clear search when category is selected
-            searchManager?.onCategorySelected()
-            getEmojiGrid().setEmojiGroup(groupId)
-            return true
+            setOnClickListener {
+                // Clear search when category is selected
+                searchManager?.onCategorySelected()
+                getEmojiGrid().setEmojiGroup(groupId)
+            }
         }
+    }
+
+    private companion object {
+        /** Width of a category button, the same as the bottom row's search / keys / delete. */
+        const val BUTTON_WIDTH_DP = 44
     }
 }

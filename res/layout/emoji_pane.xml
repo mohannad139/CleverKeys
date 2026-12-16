@@ -119,14 +119,23 @@
       android:gravity="center_vertical"
       android:background="?attr/colorKey">
 
-    <!-- Category buttons (fill what the three buttons leave) -->
-    <tribixbite.cleverkeys.EmojiGroupButtonsBar
-        android:id="@+id/emoji_group_buttons"
-        android:orientation="horizontal"
+    <!-- Category buttons: scroll sideways when they do not all fit; the three buttons to the
+         right of this scroller stay put. -->
+    <HorizontalScrollView
+        android:id="@+id/emoji_group_scroll"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="?attr/colorKey"/>
+        android:scrollbars="none"
+        android:overScrollMode="never">
+
+      <tribixbite.cleverkeys.EmojiGroupButtonsBar
+          android:id="@+id/emoji_group_buttons"
+          android:orientation="horizontal"
+          android:layout_width="wrap_content"
+          android:layout_height="match_parent" />
+
+    </HorizontalScrollView>
 
     <ImageButton
         android:id="@+id/emoji_search_button"
