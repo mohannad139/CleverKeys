@@ -2627,6 +2627,7 @@
     <string name="theme_color_popup_label">Label Pop-up</string>
     <string name="theme_color_popup_selected">Item Pop-up Terpilih</string>
     <string name="theme_color_popup_selected_label">Label Item Pop-up Terpilih</string>
+    <string name="theme_color_variants_panel">Warna panel varian</string>
     <string name="theme_color_latched_key">Tombol Shift Terkunci Sekali</string>
     <string name="theme_color_latched_label">Label Shift Terkunci Sekali</string>
     <string name="theme_section_shape">Bentuk Tombol</string>

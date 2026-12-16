@@ -2673,6 +2673,7 @@
     <string name="theme_color_popup_label">Label ng Pop-up</string>
     <string name="theme_color_popup_selected">Napiling Item ng Pop-up</string>
     <string name="theme_color_popup_selected_label">Label ng Napiling Item ng Pop-up</string>
+    <string name="theme_color_variants_panel">Kulay ng panel ng mga variant</string>
     <string name="theme_color_latched_key">Naka-latch na Shift Key</string>
     <string name="theme_color_latched_label">Label ng Naka-latch na Shift</string>
     <string name="theme_section_shape">Hugis ng Key</string>

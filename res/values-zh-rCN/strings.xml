@@ -2613,6 +2613,7 @@
     <string name="theme_color_popup_label">弹出窗口标签</string>
     <string name="theme_color_popup_selected">弹出窗口中选中的项</string>
     <string name="theme_color_popup_selected_label">弹出窗口中选中项的标签</string>
+    <string name="theme_color_variants_panel">变体面板颜色</string>
     <string name="theme_color_latched_key">临时启用的 Shift 键</string>
     <string name="theme_color_latched_label">临时启用的 Shift 键标签</string>
     <string name="theme_section_shape">按键形状</string>

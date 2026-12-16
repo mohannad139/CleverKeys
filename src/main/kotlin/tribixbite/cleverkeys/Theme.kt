@@ -196,6 +196,10 @@ class Theme {
     @JvmField
     val latchedLabelColor: Int
 
+    /** Fill of the `variants` popup panel (LookPalette.variantsPanel); 0 = derived from the keyboard colour. */
+    @JvmField
+    val variantsPanelColor: Int
+
     /**
      * Whether [activatedColor] / [lockedColor] are designed state accents ([ToggledKeyPalette]):
      * true for XML themes, false for a look's or a custom theme's (label colours there).
@@ -356,6 +360,7 @@ class Theme {
         lookBackdrop = null
         colorKeyLatched = 0
         latchedLabelColor = 0
+        variantsPanelColor = 0
         toggledLabelsAreAccents = true
         keyShadowColor = 0
         suggestionSeparatorColor = defaultSeparator(subLabelColor)
@@ -496,6 +501,7 @@ class Theme {
         lookBackdrop = lookPalette?.backdrop
         colorKeyLatched = lookPalette?.latchedKey ?: 0
         latchedLabelColor = if (colorKeyLatched != 0) lookPalette?.latchedLabel ?: 0 else 0
+        variantsPanelColor = lookPalette?.variantsPanel ?: 0
         toggledLabelsAreAccents = false
         keyShadowColor = lookPalette?.keyShadow ?: 0
         suggestionSeparatorColor = lookPalette?.barSeparator ?: defaultSeparator(subLabelColor)

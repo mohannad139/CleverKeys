@@ -2390,9 +2390,10 @@ class Keyboard2View @JvmOverloads constructor(
 
     /**
      * Personal patch (not upstream): the colour of the `variants` panel (the margin around its
-     * cells), the keyboard's own colour set apart from it: a little darker on a light theme, a
-     * little lighter on a dark one, so the panel stands out from the keys behind it in both. The
-     * theme counts as light when [base] is, whatever the system's day/night mode says.
+     * cells) for a theme that defines none ([Theme.variantsPanelColor] = 0): the keyboard's own
+     * colour set apart from it, a little darker on a light theme and a little lighter on a dark
+     * one, so the panel stands out from the keys behind it in both. The theme counts as light
+     * when [base] is, whatever the system's day/night mode says.
      */
     private fun variantsPanelColor(base: Int): Int {
         val light = androidx.core.graphics.ColorUtils.calculateLuminance(base) > 0.5
@@ -2408,7 +2409,10 @@ class Keyboard2View @JvmOverloads constructor(
      */
     private fun drawVariantsPopover(canvas: Canvas, state: tribixbite.cleverkeys.popover.VariantsPopoverState, tcKey: Theme.Computed.Key) {
         val panelPaint = _previewFillPaint
-        panelPaint.color = variantsPanelColor(_theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey)
+        // The theme's own "variants popup" colour when it defines one, else the keyboard colour
+        // set apart from the keys behind it.
+        panelPaint.color = _theme.variantsPanelColor.takeIf { it != 0 }
+            ?: variantsPanelColor(_theme.colorKeyboardBackground.takeIf { it != 0 } ?: _theme.colorKey)
         val radius = tcKey.border_radius
         val pad = radius / 2f
         // Personal patch (not upstream): a bigger, explicit margin around the whole panel on

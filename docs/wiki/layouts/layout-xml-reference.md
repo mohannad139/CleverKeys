@@ -116,6 +116,7 @@ The same colour attributes are allowed on `<theme>` (both modes), `<light>` and 
 | `popup_label` | label in the preview and panel | `label` |
 | `popup_selected` | selected long-press alternative | `key_locked` |
 | `popup_selected_label` | its label | `locked_label` |
+| `variants_panel` | the `variants` long-press grid popup (the panel around its cells) | keyboard background, a little darker (light theme) / lighter (dark theme) |
 | `latched_key` | Shift latched for one letter (tapped once, or capitalising a sentence start) | `key_pressed` |
 | `latched_label` | its label / icon (drawn only with `latched_key`) | normal labels |
 

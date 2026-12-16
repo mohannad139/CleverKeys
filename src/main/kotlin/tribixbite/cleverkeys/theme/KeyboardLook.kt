@@ -150,6 +150,8 @@ data class LookPalette(
     val popupSelected: Int = 0,
     /** Label colour on [popupSelected]; 0 = [lockedLabel]. */
     val popupSelectedLabel: Int = 0,
+    /** Fill of the `variants` long-press grid popup (its margin); 0 = the keyboard background, shifted. */
+    val variantsPanel: Int = 0,
     /**
      * Fill of a latched modifier at rest (one-shot or auto-capitalised Shift); 0 = [keyPressed],
      * as every non-look theme. Gboard and Samsung keep the function-key fill and change only the

@@ -2763,6 +2763,7 @@
     <string name="theme_color_popup_label">Etykieta okienka</string>
     <string name="theme_color_popup_selected">Wybrany element okienka</string>
     <string name="theme_color_popup_selected_label">Etykieta wybranego elementu okienka</string>
+    <string name="theme_color_variants_panel">Kolor panelu wariantów</string>
     <string name="theme_color_latched_key">Zatrzaśnięty klawisz Shift</string>
     <string name="theme_color_latched_label">Etykieta zatrzaśniętego klawisza Shift</string>
     <string name="theme_section_shape">Kształt klawiszy</string>

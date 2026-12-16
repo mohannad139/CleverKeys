@@ -2681,6 +2681,7 @@
     <string name="theme_color_popup_label">Popup-Beschriftung</string>
     <string name="theme_color_popup_selected">Ausgewähltes Popup-Element</string>
     <string name="theme_color_popup_selected_label">Beschriftung ausgewähltes Popup-Element</string>
+    <string name="theme_color_variants_panel">Farbe des Varianten-Panels</string>
     <string name="theme_color_latched_key">Umschalttaste eingerastet</string>
     <string name="theme_color_latched_label">Beschriftung Umschalttaste eingerastet</string>
     <string name="theme_section_shape">Tastenform</string>

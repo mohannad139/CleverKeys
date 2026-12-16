@@ -56,6 +56,12 @@ enum class ThemeColorRole(val xmlName: String, val jsonKey: String, val diy: Boo
     POPUP_SELECTED("popup_selected", "popupSelected", false),
     POPUP_SELECTED_LABEL("popup_selected_label", "popupSelectedLabel", false),
     /**
+     * Fill of the `variants` long-press grid popup: the panel (its margin) behind the cells.
+     * Personal addition (not upstream). Default: the keyboard background, a little darker on a
+     * light theme and a little lighter on a dark one.
+     */
+    VARIANTS_PANEL("variants_panel", "variantsPanel", false),
+    /**
      * Fill of a latched modifier at rest — one-shot or auto-capitalised Shift (default: the
      * pressed fill [KEY_PRESSED], as every non-look theme). Gboard and Samsung keep the
      * function-key fill (LookPalette.latchedKey).
@@ -268,6 +274,7 @@ object ThemeSpecs {
             popupLabel = c[ThemeColorRole.POPUP_LABEL] ?: 0,
             popupSelected = c[ThemeColorRole.POPUP_SELECTED] ?: 0,
             popupSelectedLabel = c[ThemeColorRole.POPUP_SELECTED_LABEL] ?: 0,
+            variantsPanel = c[ThemeColorRole.VARIANTS_PANEL] ?: 0,
             latchedKey = c[ThemeColorRole.LATCHED_KEY] ?: 0,
             latchedLabel = c[ThemeColorRole.LATCHED_LABEL] ?: 0,
         )
@@ -403,6 +410,7 @@ object ThemeSpecs {
         if (palette.popupLabel != 0) out[ThemeColorRole.POPUP_LABEL] = palette.popupLabel
         if (palette.popupSelected != 0) out[ThemeColorRole.POPUP_SELECTED] = palette.popupSelected
         if (palette.popupSelectedLabel != 0) out[ThemeColorRole.POPUP_SELECTED_LABEL] = palette.popupSelectedLabel
+        if (palette.variantsPanel != 0) out[ThemeColorRole.VARIANTS_PANEL] = palette.variantsPanel
         if (palette.latchedKey != 0) out[ThemeColorRole.LATCHED_KEY] = palette.latchedKey
         if (palette.latchedLabel != 0) out[ThemeColorRole.LATCHED_LABEL] = palette.latchedLabel
         return out

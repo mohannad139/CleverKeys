@@ -2717,6 +2717,7 @@
     <string name="theme_color_popup_label">Libellé de la fenêtre contextuelle</string>
     <string name="theme_color_popup_selected">Élément contextuel sélectionné</string>
     <string name="theme_color_popup_selected_label">Libellé de l\'élément contextuel sélectionné</string>
+    <string name="theme_color_variants_panel">Couleur du panneau des variantes</string>
     <string name="theme_color_latched_key">Touche Maj enclenchée</string>
     <string name="theme_color_latched_label">Libellé de la touche Maj enclenchée</string>
     <string name="theme_section_shape">Forme des touches</string>

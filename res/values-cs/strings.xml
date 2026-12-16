@@ -2753,6 +2753,7 @@
     <string name="theme_color_popup_label">Popisek vyskakovacího okna</string>
     <string name="theme_color_popup_selected">Vybraná položka vyskakovacího okna</string>
     <string name="theme_color_popup_selected_label">Popisek vybrané položky vyskakovacího okna</string>
+    <string name="theme_color_variants_panel">Barva panelu variant</string>
     <string name="theme_color_latched_key">Klávesa Shift (zapnutá)</string>
     <string name="theme_color_latched_label">Popisek klávesy Shift (zapnutá)</string>
     <string name="theme_section_shape">Tvar kláves</string>

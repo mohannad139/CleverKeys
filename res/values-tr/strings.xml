@@ -2672,6 +2672,7 @@
     <string name="theme_color_popup_label">Açılır Pencere Etiketi</string>
     <string name="theme_color_popup_selected">Seçili Açılır Öğe</string>
     <string name="theme_color_popup_selected_label">Seçili Açılır Öğe Etiketi</string>
+    <string name="theme_color_variants_panel">Varyant paneli rengi</string>
     <string name="theme_color_latched_key">Tek Seferlik Shift Tuşu</string>
     <string name="theme_color_latched_label">Tek Seferlik Shift Tuşu Etiketi</string>
     <string name="theme_section_shape">Tuş Şekli</string>

@@ -2661,6 +2661,7 @@
     <string name="theme_color_popup_label">Label pop-up</string>
     <string name="theme_color_popup_selected">Geselecteerd pop-upitem</string>
     <string name="theme_color_popup_selected_label">Label geselecteerd pop-upitem</string>
+    <string name="theme_color_variants_panel">Kleur van het variantenpaneel</string>
     <string name="theme_color_latched_key">Vastgezette Shift-toets</string>
     <string name="theme_color_latched_label">Label vastgezette Shift-toets</string>
     <string name="theme_section_shape">Toetsvorm</string>
