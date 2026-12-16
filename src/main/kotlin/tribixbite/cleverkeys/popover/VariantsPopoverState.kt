@@ -74,8 +74,8 @@ class VariantsPopoverState(
     }
 
     companion object {
-        /** Panel margin as a fraction of one cell's height (was 0.18; reduced). */
-        const val OUTER_MARGIN_FRACTION = 0.10f
+        /** Panel margin as a fraction of one cell's height (was 0.18, then 0.10). */
+        const val OUTER_MARGIN_FRACTION = 0.06f
     }
 
     /** Re-targets [highlightRow]/[highlightCol] to the cell nearest ([x], [y]); always succeeds
