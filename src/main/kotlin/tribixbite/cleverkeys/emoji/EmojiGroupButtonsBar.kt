@@ -11,6 +11,7 @@ import android.annotation.SuppressLint
 import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import androidx.emoji2.text.EmojiCompat
 
 /**
  * Horizontal bar displaying emoji group category buttons. Every button is as wide as the pane's
@@ -46,14 +47,31 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
 
     private var scrolledToStart = false
 
+    // The tabs' symbols were made before EmojiCompat's font may have been ready (the newest
+    // emoji only draw through it): make them again when it is.
+    private val emojiCompatLoaded = object : EmojiCompat.InitCallback() {
+        override fun onInitialized() = refreshSymbols()
+        override fun onFailed(throwable: Throwable?) {}
+    }
+
+    private fun refreshSymbols() {
+        for (i in 0 until childCount) (getChildAt(i) as? EmojiGroupButton)?.refreshSymbol()
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        if (EmojiCompatGlyphs.isLoading()) {
+            EmojiCompat.get().registerInitCallback(emojiCompatLoaded)
+        } else {
+            refreshSymbols()
+        }
         val grid = findGrid()
         grid?.onGroupShown = { group -> markSelected(group) }
         markSelected(grid?.currentGroup)
     }
 
     override fun onDetachedFromWindow() {
+        if (EmojiCompat.isConfigured()) EmojiCompat.get().unregisterInitCallback(emojiCompatLoaded)
         findGrid()?.onGroupShown = null
         super.onDetachedFromWindow()
     }
@@ -120,8 +138,13 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
     inner class EmojiGroupButton(
         context: Context,
         val groupId: Int,
-        symbol: String
+        private val symbol: String
     ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0) {
+
+        /** The symbol again, through EmojiCompat's font when it is ready. */
+        fun refreshSymbol() {
+            text = EmojiCompatGlyphs.process(symbol)
+        }
 
         init {
             text = EmojiCompatGlyphs.process(symbol)

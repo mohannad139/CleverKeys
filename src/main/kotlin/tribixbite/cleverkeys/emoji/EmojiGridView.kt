@@ -79,6 +79,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     init {
         Emoji.init(context.resources)
+        // Before the first filter: see EmojiCompatGlyphs.ensureLoading.
+        EmojiCompatGlyphs.ensureLoading()
         onItemClickListener = this
         onItemLongClickListener = this  // Long-press shows emoji name in tooltip
         loadLastUsed()
@@ -634,6 +636,24 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 internal object EmojiCompatGlyphs {
     fun isLoading(): Boolean =
         EmojiCompat.isConfigured() && EmojiCompat.get().loadState == EmojiCompat.LOAD_STATE_LOADING
+
+    /**
+     * Start loading EmojiCompat's font when nothing has. emoji2's own initializer configures it
+     * with a manual load strategy and calls `load()` when the process first has a resumed
+     * activity, which a keyboard process may never have: the state then stays "default", the
+     * picker hides every emoji the system font lacks (the newest ones), and none of them can show
+     * through EmojiCompat's font. A no-op once loading, loaded or failed; safe to call often.
+     */
+    fun ensureLoading() {
+        if (!EmojiCompat.isConfigured()) return
+        val compat = EmojiCompat.get()
+        if (compat.loadState != EmojiCompat.LOAD_STATE_DEFAULT) return
+        try {
+            compat.load()
+        } catch (e: IllegalStateException) {
+            // Not a manual-load configuration: something else loads it.
+        }
+    }
 
     fun supports(text: String): Boolean {
         if (!EmojiCompat.isConfigured()) return false
