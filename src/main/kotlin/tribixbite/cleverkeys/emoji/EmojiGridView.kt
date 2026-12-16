@@ -5,18 +5,27 @@ import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.TextView
 import androidx.emoji2.text.EmojiCompat
+import kotlin.math.abs
 
 class EmojiGridView(context: Context, attrs: AttributeSet?) :
     GridView(context, attrs), AdapterView.OnItemClickListener, AdapterView.OnItemLongClickListener {
 
     private var emojiArray: List<Emoji> = emptyList()
+
+    /**
+     * Told which category the grid shows (null while it shows search results), so the category
+     * row can mark it. Declared before `init`, which already picks a group.
+     */
+    var onGroupShown: ((Int?) -> Unit)? = null
     private val lastUsed: MutableMap<Emoji, Int> = mutableMapOf()
     // Use the actual cell's themed paint, including system font fallback. A grid is
     // recreated on theme changes, so cached answers cannot outlive its typeface.
@@ -130,6 +139,74 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         }
         emojiArray = emojiArray.filter(::isRenderable)
         adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
+        onGroupShown?.invoke(if (group == GROUP_SEARCH) null else group)
+    }
+
+    /** The category shown now, or null while the grid shows search results. */
+    val currentGroup: Int?
+        get() = if (shownQuery != null || shownGroup == GROUP_SEARCH) null else shownGroup
+
+    // ---- Sideways swipe on the grid switches category -------------------------------------
+
+    private var swipeDownX = 0f
+    private var swipeDownY = 0f
+    private var swipeArmed = false
+    private var swipeHandled = false
+    private val swipeThresholdPx: Int by lazy {
+        maxOf(ViewConfiguration.get(context).scaledTouchSlop * 4, (48 * resources.displayMetrics.density).toInt())
+    }
+
+    /**
+     * A clearly horizontal drag (further across than [swipeThresholdPx] and more than twice as far
+     * across as down) changes the category, once per gesture; the grid gets a cancel first, so the
+     * cell under the finger is neither tapped nor long-pressed. Vertical drags scroll as before.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeDownX = ev.x
+                swipeDownY = ev.y
+                swipeArmed = true
+                swipeHandled = false
+            }
+            MotionEvent.ACTION_MOVE -> if (swipeArmed && !swipeHandled) {
+                val dx = ev.x - swipeDownX
+                val dy = ev.y - swipeDownY
+                if (abs(dx) >= swipeThresholdPx && abs(dx) > 2 * abs(dy)) {
+                    swipeHandled = true
+                    val cancel = MotionEvent.obtain(ev)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    switchGroupBySwipe(dx > 0)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val handled = swipeHandled
+                swipeArmed = false
+                swipeHandled = false
+                if (handled) return true
+            }
+        }
+        if (swipeHandled) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * The categories run right to left in the row (recent first), so a drag to the right goes to
+     * the next one, as when paging an RTL book; a drag to the left goes back. No wrap-around.
+     */
+    private fun switchGroupBySwipe(toNext: Boolean) {
+        val current = currentGroup ?: return
+        val order = ArrayList<Int>()
+        order.add(GROUP_LAST_USE)
+        for (i in 0 until Emoji.getNumGroups()) order.add(i)
+        val index = order.indexOf(current)
+        if (index < 0) return
+        val target = order.getOrNull(if (toNext) index + 1 else index - 1) ?: return
+        searchManager?.onCategorySelected()
+        setEmojiGroup(target)
     }
 
     /**
@@ -146,6 +223,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         }
         emojiArray = emojiArray.filter(::isRenderable)
         adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
+        onGroupShown?.invoke(null)
         return emojiArray.size
     }
 

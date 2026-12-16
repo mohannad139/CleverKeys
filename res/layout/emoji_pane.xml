@@ -64,12 +64,6 @@
 
   </LinearLayout>
 
-  <!-- Divider between the search bar and the emoji grid -->
-  <View
-      android:layout_width="match_parent"
-      android:layout_height="1dp"
-      android:background="?attr/clipboard_divider_color"/>
-
   <!-- Emoji grid - fills remaining space -->
   <FrameLayout
       android:layout_width="match_parent"
@@ -101,12 +95,6 @@
 
   </FrameLayout>
 
-  <!-- Divider between the emoji grid and the bottom row -->
-  <View
-      android:layout_width="match_parent"
-      android:layout_height="1dp"
-      android:background="?attr/clipboard_divider_color"/>
-
   <!-- Personal patch (not upstream): bottom row. Right to left: delete, back to the keys, search;
        the rest of the row is the emoji categories. Forced LTR so "right" stays the screen's right
        whatever the system language (the keyboard itself is not mirrored). -->
@@ -119,13 +107,14 @@
       android:gravity="center_vertical"
       android:background="?attr/colorKey">
 
-    <!-- Category buttons: scroll sideways when they do not all fit; the three buttons to the
-         right of this scroller stay put. -->
+    <!-- Category buttons: the first one at the right, scrolling sideways when they do not all
+         fit; the three buttons to the right of this scroller stay put. -->
     <HorizontalScrollView
         android:id="@+id/emoji_group_scroll"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
+        android:layoutDirection="rtl"
         android:scrollbars="none"
         android:overScrollMode="never">
 

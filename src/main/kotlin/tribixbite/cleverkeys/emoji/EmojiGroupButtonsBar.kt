@@ -1,11 +1,15 @@
 package tribixbite.cleverkeys
 
 import android.content.Context
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.util.AttributeSet
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.annotation.SuppressLint
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 
 /**
@@ -40,6 +44,47 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
         }
     }
 
+    private var scrolledToStart = false
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val grid = findGrid()
+        grid?.onGroupShown = { group -> markSelected(group) }
+        markSelected(grid?.currentGroup)
+    }
+
+    override fun onDetachedFromWindow() {
+        findGrid()?.onGroupShown = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // The row starts at the right (the first category there): once laid out, show that end.
+        if (!scrolledToStart && width > 0) {
+            val scroller = parent as? HorizontalScrollView
+            if (scroller != null && scroller.width > 0) {
+                scrolledToStart = true
+                scroller.scrollTo(maxOf(0, width - scroller.width), 0)
+            }
+        }
+    }
+
+    /**
+     * Mark the button of [group] (none when it is null: search results) and slide the row so the
+     * marked button is in view.
+     */
+    private fun markSelected(group: Int?) {
+        for (i in 0 until childCount) {
+            val tab = getChildAt(i) as? EmojiGroupButton ?: continue
+            val selected = group != null && tab.groupId == group
+            tab.setSelectedMark(selected)
+            if (selected) {
+                tab.post { tab.requestRectangleOnScreen(Rect(0, 0, tab.width, tab.height), false) }
+            }
+        }
+    }
+
     /**
      * Set the search manager for clearing search on category selection.
      */
@@ -47,21 +92,21 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
         this.searchManager = manager
     }
 
-    private fun getEmojiGrid(): EmojiGridView {
-        return emojiGrid ?: run {
-            // The bar now sits inside the pane's bottom row, not directly under the pane root
-            // (it used to be a sibling of the grid's frame): walk up until the grid is found.
-            var ancestor = parent
-            var grid: EmojiGridView? = null
-            while (grid == null && ancestor is ViewGroup) {
-                grid = ancestor.findViewById(R.id.emoji_grid)
-                ancestor = ancestor.parent
-            }
-            val found = checkNotNull(grid) { "emoji_grid not found above the category bar" }
-            emojiGrid = found
-            found
+    /** The pane's grid, looked up from the ancestors (the bar sits inside the bottom row). */
+    private fun findGrid(): EmojiGridView? {
+        emojiGrid?.let { return it }
+        var ancestor = parent
+        var grid: EmojiGridView? = null
+        while (grid == null && ancestor is ViewGroup) {
+            grid = ancestor.findViewById(R.id.emoji_grid)
+            ancestor = ancestor.parent
         }
+        emojiGrid = grid
+        return grid
     }
+
+    private fun getEmojiGrid(): EmojiGridView =
+        checkNotNull(findGrid()) { "emoji_grid not found above the category bar" }
 
     /**
      * A category tab. A plain [Button], not `AppCompatButton`: the IME's theme is never a
@@ -74,7 +119,7 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
     @SuppressLint("AppCompatCustomView") // AppCompat cannot work in the IME's theme
     inner class EmojiGroupButton(
         context: Context,
-        private val groupId: Int,
+        val groupId: Int,
         symbol: String
     ) : Button(ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0) {
 
@@ -86,14 +131,13 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
-            // The same see-through ripple as the bottom row's other buttons, so the row's own
-            // background (the theme's key colour) shows behind every tab alike.
+            // A see-through background (the row's own colour shows behind every tab, like behind the
+            // bottom row's other buttons) with the same ripple they have, drawn over it.
+            background = null
             val ripple = android.util.TypedValue()
             if (this.context.theme.resolveAttribute(
                     android.R.attr.selectableItemBackgroundBorderless, ripple, true) && ripple.resourceId != 0) {
-                setBackgroundResource(ripple.resourceId)
-            } else {
-                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                foreground = this.context.getDrawable(ripple.resourceId)
             }
             setOnClickListener {
                 // Clear search when category is selected
@@ -101,9 +145,36 @@ class EmojiGroupButtonsBar(context: Context, attrs: AttributeSet) : LinearLayout
                 getEmojiGrid().setEmojiGroup(groupId)
             }
         }
+
+        /**
+         * The mark of the category shown: a rounded pill in the keyboard theme's label colour at
+         * low opacity (so it suits every theme), inset from the tab's edges.
+         */
+        fun setSelectedMark(selected: Boolean) {
+            if (!selected) {
+                background = null
+                return
+            }
+            val density = resources.displayMetrics.density
+            val value = android.util.TypedValue()
+            val label = if (this.context.theme.resolveAttribute(R.attr.colorLabel, value, true) &&
+                value.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT &&
+                value.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT) value.data else currentTextColor
+            val pill = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = SELECTED_RADIUS_DP * density
+                setColor((label and 0x00FFFFFF) or (SELECTED_ALPHA shl 24))
+            }
+            background = InsetDrawable(pill, (SELECTED_INSET_DP * density).toInt())
+        }
     }
 
     private companion object {
+        /** Opacity of the selected tab's pill, over the row's colour (the label colour at 20%). */
+        const val SELECTED_ALPHA = 0x33
+        const val SELECTED_INSET_DP = 4
+        const val SELECTED_RADIUS_DP = 8
+
         /** Width of a category button, the same as the bottom row's search / keys / delete. */
         const val BUTTON_WIDTH_DP = 44
     }
