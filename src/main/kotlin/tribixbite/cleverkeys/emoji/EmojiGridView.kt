@@ -1,5 +1,8 @@
 package tribixbite.cleverkeys
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
@@ -8,6 +11,7 @@ import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.BaseAdapter
@@ -112,6 +116,8 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onDetachedFromWindow() {
+        settleAnimator?.end()
+        hidePeek()
         // EmojiCompat is a process singleton: never let it hold this view.
         if (EmojiCompat.isConfigured()) EmojiCompat.get().unregisterInitCallback(emojiCompatLoaded)
         super.onDetachedFromWindow()
@@ -146,67 +152,201 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     val currentGroup: Int?
         get() = if (shownQuery != null || shownGroup == GROUP_SEARCH) null else shownGroup
 
-    // ---- Sideways swipe on the grid switches category -------------------------------------
+    // ---- Sideways drag on the grid pages between categories ---------------------------------
+    //
+    // The grid follows the finger and the neighbouring category slides in beside it (a second,
+    // display-only grid in the same frame), so half of one and half of the next can be on screen.
+    // On release it settles on the nearer one (a quick flick also counts). The categories run right
+    // to left in the row (recent first): dragging to the right brings the next one in from the
+    // left, as when paging an RTL book; dragging to the left goes back. No wrap-around; at the
+    // ends the grid only gives a little, with resistance.
 
-    private var swipeDownX = 0f
-    private var swipeDownY = 0f
-    private var swipeArmed = false
-    private var swipeHandled = false
-    private val swipeThresholdPx: Int by lazy {
-        maxOf(ViewConfiguration.get(context).scaledTouchSlop * 4, (48 * resources.displayMetrics.density).toInt())
-    }
+    private var dragMode = DRAG_NONE
+    private var dragDownX = 0f
+    private var dragDownY = 0f
+    private var dragOriginX = 0f
+    private var dragDx = 0f
+    // Finger speed across the screen (px/s), smoothed, from screen coordinates: the grid itself
+    // moves under the finger, so the events' own (view-local) x cannot be used while dragging.
+    private var dragVelocityX = 0f
+    private var dragLastRawX = 0f
+    private var dragLastTime = 0L
+    private var peekGrid: GridView? = null
+    private var peekGroup: Int? = null
+    private var settleAnimator: ValueAnimator? = null
+    private val touchSlopPx: Int by lazy { ViewConfiguration.get(context).scaledTouchSlop }
 
-    /**
-     * A clearly horizontal drag (further across than [swipeThresholdPx] and more than twice as far
-     * across as down) changes the category, once per gesture; the grid gets a cancel first, so the
-     * cell under the finger is neither tapped nor long-pressed. Vertical drags scroll as before.
-     */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // Screen coordinates throughout: the view-local ones shift as the grid follows the finger.
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                swipeDownX = ev.x
-                swipeDownY = ev.y
-                swipeArmed = true
-                swipeHandled = false
+                settleAnimator?.end() // a settle still running ends where it was going
+                dragDownX = ev.rawX
+                dragDownY = ev.rawY
+                // Search results are not a category: nothing to page between.
+                dragMode = if (currentGroup != null) DRAG_UNDECIDED else DRAG_NONE
+                dragVelocityX = 0f
+                dragLastRawX = ev.rawX
+                dragLastTime = ev.eventTime
             }
-            MotionEvent.ACTION_MOVE -> if (swipeArmed && !swipeHandled) {
-                val dx = ev.x - swipeDownX
-                val dy = ev.y - swipeDownY
-                if (abs(dx) >= swipeThresholdPx && abs(dx) > 2 * abs(dy)) {
-                    swipeHandled = true
-                    val cancel = MotionEvent.obtain(ev)
-                    cancel.action = MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(cancel)
-                    cancel.recycle()
-                    switchGroupBySwipe(dx > 0)
+            MotionEvent.ACTION_MOVE -> {
+                if (dragMode == DRAG_UNDECIDED) {
+                    val dx = ev.rawX - dragDownX
+                    val dy = ev.rawY - dragDownY
+                    if (abs(dx) > touchSlopPx || abs(dy) > touchSlopPx) {
+                        // Decided once per gesture: mostly sideways pages, mostly up/down scrolls.
+                        if (abs(dx) > abs(dy)) startDrag(ev) else dragMode = DRAG_VERTICAL
+                    }
+                }
+                if (dragMode == DRAG_HORIZONTAL) {
+                    trackVelocity(ev)
+                    updateDrag(ev.rawX - dragOriginX)
                     return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val handled = swipeHandled
-                swipeArmed = false
-                swipeHandled = false
-                if (handled) return true
+                val wasDragging = dragMode == DRAG_HORIZONTAL
+                if (wasDragging) {
+                    // A finger that rested before letting go has no flick left in it.
+                    if (ev.eventTime - dragLastTime > VELOCITY_STALE_MS) dragVelocityX = 0f
+                    finishDrag(released = ev.actionMasked == MotionEvent.ACTION_UP)
+                }
+                dragMode = DRAG_NONE
+                if (wasDragging) return true
             }
         }
-        if (swipeHandled) return true
+        if (dragMode == DRAG_HORIZONTAL) return true
         return super.dispatchTouchEvent(ev)
     }
 
-    /**
-     * The categories run right to left in the row (recent first), so a drag to the right goes to
-     * the next one, as when paging an RTL book; a drag to the left goes back. No wrap-around.
-     */
-    private fun switchGroupBySwipe(toNext: Boolean) {
-        val current = currentGroup ?: return
+    private fun trackVelocity(ev: MotionEvent) {
+        val dt = ev.eventTime - dragLastTime
+        if (dt > 0) {
+            val instant = (ev.rawX - dragLastRawX) / dt * 1000f
+            dragVelocityX = 0.5f * dragVelocityX + 0.5f * instant
+        }
+        dragLastRawX = ev.rawX
+        dragLastTime = ev.eventTime
+    }
+
+    private fun superDispatch(ev: MotionEvent): Boolean = super.dispatchTouchEvent(ev)
+
+    /** The gesture is a sideways drag: the grid gets a cancel (no tap, long press or scroll). */
+    private fun startDrag(ev: MotionEvent) {
+        dragMode = DRAG_HORIZONTAL
+        dragOriginX = ev.rawX
+        dragLastRawX = ev.rawX
+        dragLastTime = ev.eventTime
+        dragVelocityX = 0f
+        dragDx = 0f
+        val cancel = MotionEvent.obtain(ev)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        superDispatch(cancel)
+        cancel.recycle()
+        parent?.requestDisallowInterceptTouchEvent(true)
+    }
+
+    private fun groupOrder(): List<Int> {
         val order = ArrayList<Int>()
         order.add(GROUP_LAST_USE)
         for (i in 0 until Emoji.getNumGroups()) order.add(i)
+        return order
+    }
+
+    /** The category beside the one shown (the next when [toNext]), or null at an end. */
+    private fun neighborGroup(toNext: Boolean): Int? {
+        val current = currentGroup ?: return null
+        val order = groupOrder()
         val index = order.indexOf(current)
-        if (index < 0) return
-        val target = order.getOrNull(if (toNext) index + 1 else index - 1) ?: return
-        searchManager?.onCategorySelected()
-        setEmojiGroup(target)
+        if (index < 0) return null
+        return order.getOrNull(if (toNext) index + 1 else index - 1)
+    }
+
+    private fun emojisFor(group: Int): List<Emoji> =
+        (if (group == GROUP_LAST_USE) getLastEmojis() else Emoji.getEmojisByGroup(group)).filter(::isRenderable)
+
+    private fun updateDrag(rawDx: Float) {
+        if (rawDx == 0f) return // no direction yet
+        val w = width.toFloat().coerceAtLeast(1f)
+        val toNext = rawDx > 0
+        val target = neighborGroup(toNext)
+        val dx: Float
+        if (target == null) {
+            dx = rawDx * END_RESISTANCE
+            hidePeek()
+        } else {
+            dx = rawDx.coerceIn(-w, w)
+            showPeek(target, toNext, w)
+        }
+        dragDx = dx
+        translationX = dx
+        peekGrid?.translationX = if (toNext) dx - w else dx + w
+    }
+
+    /** A display-only copy of this grid, laid out like it, for the neighbouring category. */
+    private fun buildPeek(): GridView = GridView(context).apply {
+        numColumns = GridView.AUTO_FIT
+        columnWidth = this@EmojiGridView.requestedColumnWidth
+        verticalSpacing = this@EmojiGridView.verticalSpacing
+        horizontalSpacing = this@EmojiGridView.requestedHorizontalSpacing
+        background = this@EmojiGridView.background?.constantState?.newDrawable()?.mutate()
+        isClickable = false
+        isFocusable = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    private fun showPeek(group: Int, toNext: Boolean, w: Float) {
+        val frame = parent as? ViewGroup ?: return
+        val peek = peekGrid ?: buildPeek().also { peekGrid = it }
+        if (peekGroup != group) {
+            peek.adapter = EmojiViewAdapter(context, emojisFor(group)) { cellTextColor }
+            peekGroup = group
+        }
+        if (peek.parent == null) {
+            peek.translationX = if (toNext) -w else w // off to its side until the next move
+            frame.addView(peek, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    private fun hidePeek() {
+        val peek = peekGrid ?: return
+        (peek.parent as? ViewGroup)?.removeView(peek)
+        peekGroup = null // its list may be out of date by the next drag
+    }
+
+    /** Let go: settle on the nearer category (or the shown one again), a quick flick counts too. */
+    private fun finishDrag(released: Boolean) {
+        val w = width.toFloat().coerceAtLeast(1f)
+        val vx = dragVelocityX
+        val toNext = dragDx > 0
+        val target = neighborGroup(toNext)
+        val flingPx = FLING_DP_PER_SECOND * resources.displayMetrics.density
+        val commit = released && target != null && peekGroup == target &&
+            (abs(dragDx) > w * COMMIT_FRACTION || (abs(vx) > flingPx && (vx > 0) == toNext))
+        val from = translationX
+        val to = if (commit) (if (toNext) w else -w) else 0f
+        val animator = ValueAnimator.ofFloat(from, to)
+        animator.duration = (SETTLE_MS * (abs(to - from) / w).coerceIn(0.35f, 1f)).toLong()
+        animator.interpolator = DecelerateInterpolator()
+        animator.addUpdateListener { va ->
+            val x = va.animatedValue as Float
+            translationX = x
+            peekGrid?.translationX = if (toNext) x - w else x + w
+        }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                settleAnimator = null
+                translationX = 0f
+                if (commit && target != null) {
+                    searchManager?.onCategorySelected()
+                    setEmojiGroup(target)
+                }
+                hidePeek()
+            }
+        })
+        settleAnimator = animator
+        animator.start()
     }
 
     /**
@@ -471,6 +611,19 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     }
 
     companion object {
+        private const val DRAG_NONE = 0
+        private const val DRAG_UNDECIDED = 1
+        private const val DRAG_HORIZONTAL = 2
+        private const val DRAG_VERTICAL = 3
+        /** How far across (of the grid's width) a drag must reach to settle on the neighbour. */
+        private const val COMMIT_FRACTION = 0.35f
+        /** A flick at least this fast (dp per second) settles on the neighbour at any distance. */
+        private const val FLING_DP_PER_SECOND = 500f
+        private const val SETTLE_MS = 220f
+        private const val VELOCITY_STALE_MS = 80L
+        /** How much of the finger's travel the grid follows at the first / last category. */
+        private const val END_RESISTANCE = 0.25f
+
         const val GROUP_LAST_USE = -1
         const val GROUP_SEARCH = -2  // #41: Search mode
         private const val LAST_USE_PREF = "emoji_last_use"
