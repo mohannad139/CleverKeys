@@ -5410,7 +5410,7 @@ class SuggestionHandler(
                     TextShortcuts.expansionFor(context, partial)
                 } else null
                 val prediction = result
-                    ?: (if (shortcutExpansion != null) PredictionResult(emptyList(), emptyList()) else null)
+                    ?: (if (shortcutExpansion != null) WordPredictor.PredictionResult(emptyList(), emptyList()) else null)
                     ?: return@cancelAndSubmit
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
