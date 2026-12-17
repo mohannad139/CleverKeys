@@ -3302,12 +3302,15 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
             // Expand chevron shown for multi-line text AND media rows — rotates as visual
             // indicator. Media rows keep delete/provenance/secondary actions behind
             // expansion, so the chevron is the visible cue that the row expands at all.
-            if (isMultiLine || entry.isMedia) {
-                expandButton.visibility = VISIBLE
-                expandButton.rotation = if (isExpanded) 180f else 0f
-            } else {
-                expandButton.visibility = GONE
-            }
+            // Personal change (not upstream): the two taps are swapped. A tap on the text pastes
+            // the entry; the side button where paste used to be now shows / hides the full text,
+            // so it wears the chevron (turned over while expanded) and the old separate chevron
+            // is hidden for every row.
+            expandButton.visibility = GONE
+            val toggleButton = view.findViewById<View>(R.id.clipboard_entry_paste)
+            toggleButton.setBackgroundResource(R.drawable.ic_expand_more)
+            toggleButton.rotation = if (isExpanded) 180f else 0f
+            toggleButton.contentDescription = view.context.getString(R.string.clipboard_entry_expand_descr)
 
             // Show edit button for text entries only (media entries cannot be edited inline).
             // Entries too long to edit whole open a page at a time (ClipboardEditPages).
@@ -3400,23 +3403,23 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
 
             // ── Click handlers ──
 
-            // Tap text to toggle expand/collapse (all entries, not just multi-line)
+            // Tap text to paste the entry (personal change: this used to expand it; the side
+            // button below does that now).
             textView.setOnClickListener {
-                expandedStates[entry.timestamp] = !isExpanded
-                notifyDataSetChanged()
+                if (!isEditing()) paste_entry(pos)
             }
 
-            // Expand chevron also toggles
+            // The old separate chevron is hidden (the side button toggles); the listener stays
+            // so nothing that still reaches it behaves differently.
             expandButton.setOnClickListener {
                 expandedStates[entry.timestamp] = !isExpanded
                 notifyDataSetChanged()
             }
 
-            // The thumbnail is a media row's natural tap target — same toggle as the text.
+            // The thumbnail is a media row's natural tap target — same action as the text.
             // Harmless for text rows (the container is GONE and receives no taps).
             thumbnailContainer.setOnClickListener {
-                expandedStates[entry.timestamp] = !isExpanded
-                notifyDataSetChanged()
+                if (!isEditing()) paste_entry(pos)
             }
 
             // Long-press copies the entry to the system clipboard (a media row: its file).
@@ -3428,9 +3431,10 @@ class ClipboardHistoryView(ctx: Context, attrs: AttributeSet?) : NonScrollListVi
                 true
             }
 
-            // Primary row: paste
-            view.findViewById<View>(R.id.clipboard_entry_paste).setOnClickListener {
-                if (!isEditing()) paste_entry(pos)
+            // Primary row: the side button shows / hides the full text (it used to paste)
+            toggleButton.setOnClickListener {
+                expandedStates[entry.timestamp] = !isExpanded
+                notifyDataSetChanged()
             }
 
             // Secondary row: all guarded against edit mode
