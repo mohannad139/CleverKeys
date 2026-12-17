@@ -567,7 +567,7 @@ object SettingsValidation {
             "show_numpad" -> value.matches(Regex("never|always|landscape|[0-9]+"))
 
             // Numpad layout
-            "numpad_layout" -> value.matches(Regex("high_first|low_first|default"))
+            "numpad_layout" -> value.matches(Regex("high_first|low_first|default|layout:.+"))
 
             // Number entry layout
             "number_entry_layout" -> value.matches(Regex("pin|number"))

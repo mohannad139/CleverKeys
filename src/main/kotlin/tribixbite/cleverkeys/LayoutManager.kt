@@ -219,6 +219,26 @@ class LayoutManager(
     }
 
     /**
+     * The numeric pane: the layout the user assigned in Settings → Numpad Layout (`layout:<name>`)
+     * when it can be found, else CleverKeys' built-in numeric pane. A named shipped layout is
+     * looked up first (cached by resource id), then the user's own layouts by declared name.
+     * Modified like any numpad (digit script, action key) but never digit-inverted: the
+     * assigned layout is what the user drew.
+     */
+    fun loadNumericPane(): KeyboardData? {
+        val name = config.numpad_layout_source
+        if (name != null) {
+            val id = tribixbite.cleverkeys.prefs.LayoutsPreference.layoutIdOfName(context.resources, name)
+            val assigned = (if (id > 0) loadLayout(id) else null)
+                ?: config.layouts.firstOrNull { it != null && it.name == name }
+            if (assigned != null) {
+                return LayoutModifier.modify_numpad(assigned, current_layout_unmodified())
+            }
+        }
+        return loadNumpad(R.raw.numeric)
+    }
+
+    /**
      * The pane `switch_symbols` opens from [shown], the layout on screen: its own `symbols` pane
      * (a symbol page names the next page) as a raw layout resource, modified like the number
      * pane but without digit inversion; CleverKeys' number pane when it declares none or the name
@@ -229,7 +249,7 @@ class LayoutManager(
         val name = (shown ?: text).symbols_pane
         val id = if (name == null) 0 else context.resources.getIdentifier(name, "raw", context.packageName)
         val pane = if (id == 0) null else loadLayout(id)
-        return if (pane == null) loadNumpad(R.raw.numeric) else LayoutModifier.modify_symbols(pane, text)
+        return if (pane == null) loadNumericPane() else LayoutModifier.modify_symbols(pane, text)
     }
 
     /**
@@ -265,7 +285,7 @@ class LayoutManager(
                         loadPinentry(R.raw.pin)
                     }
                     NumberLayout.NUMBER -> {
-                        loadNumpad(R.raw.numeric)
+                        loadNumericPane()
                     }
                     else -> null
                 }

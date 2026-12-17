@@ -455,7 +455,7 @@ class KeyboardReceiver(
 
             KeyValue.Event.SWITCH_NUMERIC -> {
                 // Static resource name → direct R reference (no reflection needed).
-                val numpad = layoutManager.loadNumpad(R.raw.numeric)
+                val numpad = layoutManager.loadNumericPane()
                 if (numpad != null) {
                     keyboardView.setKeyboard(numpad)
                 }

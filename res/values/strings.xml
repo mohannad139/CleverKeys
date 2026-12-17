@@ -3288,4 +3288,9 @@
     <string name="text_shortcuts_error_letters">Letters only, no spaces or digits</string>
     <string name="text_shortcuts_error_duplicate">This abbreviation already exists</string>
     <string name="provenance_origin_shortcut">Text shortcut</string>
+    <!-- Numpad layout: a layout from the layouts list (personal addition) -->
+    <string name="input_numpad_layout_from_list">A layout from the list…</string>
+    <string name="input_numpad_layout_source_title">Numpad Layout Source</string>
+    <string name="input_numpad_layout_source_desc">The layout used for the numeric keypad and number fields</string>
+    <string name="input_numpad_layout_missing">%1$s (not available)</string>
 </resources>

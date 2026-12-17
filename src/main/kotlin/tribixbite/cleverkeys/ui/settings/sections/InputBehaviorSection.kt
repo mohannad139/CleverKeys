@@ -15,12 +15,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import tribixbite.cleverkeys.Config
+import tribixbite.cleverkeys.NumpadLayoutChoice
 import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SettingsRanges
@@ -545,20 +547,52 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     }
                 )
 
+                // Third option (personal addition): a layout from the layouts list serves as the
+                // numeric keypad. One pref string: "default" / "low_first" / "layout:<name>".
+                val numpadSource = NumpadLayoutChoice.nameOf(numpadLayout)
+                val numpadChoices = remember(numpadSource) {
+                    NumpadLayoutChoice.choices(this@InputBehaviorSection, prefs, numpadSource)
+                }
                 SettingsDropdown(
                     title = stringResource(R.string.input_numpad_layout_title),
                     description = stringResource(R.string.input_numpad_layout_desc),
-                    // Display labels only; the stored pref value stays "default"/"low_first".
+                    // Display labels only; the stored pref value stays "default"/"low_first"/"layout:<name>".
                     options = listOf(
                         stringResource(R.string.input_numpad_layout_high_first),
-                        stringResource(R.string.input_numpad_layout_low_first)
+                        stringResource(R.string.input_numpad_layout_low_first),
+                        stringResource(R.string.input_numpad_layout_from_list)
                     ),
-                    selectedIndex = if (numpadLayout == "low_first") 1 else 0,
+                    selectedIndex = when {
+                        numpadSource != null -> 2
+                        numpadLayout == "low_first" -> 1
+                        else -> 0
+                    },
                     onSelectionChange = { index ->
-                        numpadLayout = if (index == 1) "low_first" else "default"
+                        numpadLayout = when (index) {
+                            1 -> "low_first"
+                            // Keep the layout already chosen; the first one until the user picks.
+                            2 -> if (numpadSource != null) numpadLayout
+                                 else numpadChoices.firstOrNull()?.let { NumpadLayoutChoice.valueFor(it.first) } ?: "default"
+                            else -> "default"
+                        }
                         saveSetting("numpad_layout", numpadLayout)
                     }
                 )
+
+                if (numpadSource != null) {
+                    SettingsDropdown(
+                        title = stringResource(R.string.input_numpad_layout_source_title),
+                        description = stringResource(R.string.input_numpad_layout_source_desc),
+                        options = numpadChoices.map { it.second },
+                        selectedIndex = numpadChoices.indexOfFirst { it.first == numpadSource }.coerceAtLeast(0),
+                        onSelectionChange = { index ->
+                            numpadChoices.getOrNull(index)?.let {
+                                numpadLayout = NumpadLayoutChoice.valueFor(it.first)
+                                saveSetting("numpad_layout", numpadLayout)
+                            }
+                        }
+                    )
+                }
 
                 SettingsSwitch(
                     title = stringResource(R.string.input_pin_entry_layout_title),

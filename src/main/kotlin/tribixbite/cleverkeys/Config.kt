@@ -1212,6 +1212,9 @@ class Config private constructor(
     @JvmField var layouts: List<KeyboardData?> = emptyList()
     @JvmField var show_numpad = false
     @JvmField var inverse_numpad = false
+
+    /** The layout the numeric pane is replaced with (`numpad_layout` = `layout:<name>`), or null. */
+    @JvmField var numpad_layout_source: String? = null
     @JvmField var scale_numpad_height = Defaults.SCALE_NUMPAD_HEIGHT
     @JvmField var add_number_row = false
     @JvmField var number_row_symbols = false
@@ -1596,7 +1599,9 @@ class Config private constructor(
         layout_themes = loaded.themes
         layout_key_geometry = loaded.keyGeometry
         layout_embedded_themes = loaded.embeddedThemes
-        inverse_numpad = safeGetString(_prefs, "numpad_layout", Defaults.NUMPAD_LAYOUT) == "low_first"
+        val numpadLayoutPref = safeGetString(_prefs, "numpad_layout", Defaults.NUMPAD_LAYOUT)
+        inverse_numpad = numpadLayoutPref == "low_first"
+        numpad_layout_source = NumpadLayoutChoice.nameOf(numpadLayoutPref)
         scale_numpad_height = safeGetBoolean(_prefs, "scale_numpad_height", Defaults.SCALE_NUMPAD_HEIGHT)
 
         val number_row = safeGetString(_prefs, "number_row", Defaults.NUMBER_ROW)
