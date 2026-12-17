@@ -121,6 +121,9 @@
          under it (device check 2026-11-15); a resized window keeps it above the keys. -->
     <activity android:name="tribixbite.cleverkeys.ShortSwipeCustomizationActivity" android:label="@string/short_swipe_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
+    <!-- Text Shortcuts (personal addition): its dialogs have text fields, so adjustResize like the screen above. -->
+    <activity android:name="tribixbite.cleverkeys.TextShortcutsActivity" android:label="@string/text_shortcuts_title" android:theme="@style/settingsTheme" android:exported="false" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
+
     <!-- FileProvider for sharing GIF files via content:// URIs (commitContent) -->
     <provider
         android:name="androidx.core.content.FileProvider"

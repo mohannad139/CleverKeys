@@ -3271,4 +3271,21 @@
     <string name="layout_visual_slot_variants">Variants (hold popup)</string>
     <string name="layout_visual_variants_label">Variants</string>
     <string name="layout_visual_variants_hint">One row per line, items separated by commas</string>
+    <!-- Text Shortcuts (personal addition): abbreviation -> full text in the suggestion bar -->
+    <string name="text_shortcuts_title">Text Shortcuts</string>
+    <string name="text_shortcuts_desc">Type an abbreviation, get the full text as a suggestion</string>
+    <string name="text_shortcuts_intro">When you type an abbreviation in full, its full text appears first in the suggestion bar. Tap it to replace the abbreviation. Word suggestions must be on.</string>
+    <string name="text_shortcuts_add">Add shortcut</string>
+    <string name="text_shortcuts_edit">Edit</string>
+    <string name="text_shortcuts_delete">Delete</string>
+    <string name="text_shortcuts_delete_title">Delete the shortcut “%1$s”?</string>
+    <string name="text_shortcuts_save">Save</string>
+    <string name="text_shortcuts_cancel">Cancel</string>
+    <string name="text_shortcuts_empty">No shortcuts yet.</string>
+    <string name="text_shortcuts_abbreviation">Abbreviation</string>
+    <string name="text_shortcuts_expansion">Full text</string>
+    <string name="text_shortcuts_error_empty">Enter an abbreviation</string>
+    <string name="text_shortcuts_error_letters">Letters only, no spaces or digits</string>
+    <string name="text_shortcuts_error_duplicate">This abbreviation already exists</string>
+    <string name="provenance_origin_shortcut">Text shortcut</string>
 </resources>

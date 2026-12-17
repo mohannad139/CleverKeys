@@ -62,7 +62,10 @@ enum class SuggestionOrigin {
      * prompt after space) — conflating the two told users a bar entry "was autocorrected"
      * when nothing had been changed.
      */
-    TYPO_CORRECTION;
+    TYPO_CORRECTION,
+
+    /** A text shortcut's full text (Settings → Text Shortcuts), offered for a typed abbreviation. */
+    SHORTCUT;
 
     companion object {
         /**
@@ -399,5 +402,6 @@ object OriginMarkerPalette {
         // Purple: related to autocorrect's warm red but clear of indigo (CTC) and of
         // the red/orange/amber group, so a proposed fix never reads as an applied one.
         SuggestionOrigin.TYPO_CORRECTION -> 0xFFCE93D8.toInt()   // purple
+        SuggestionOrigin.SHORTCUT -> 0xFF80DEEA.toInt()          // cyan
     }
 }

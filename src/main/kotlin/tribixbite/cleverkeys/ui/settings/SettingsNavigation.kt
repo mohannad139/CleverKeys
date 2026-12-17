@@ -15,6 +15,7 @@ import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.GeometricSettingsActivity
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SwipeDebugActivity
+import tribixbite.cleverkeys.TextShortcutsActivity
 
 /**
  * Opens [url] in the browser. Low (review 2026-11-14): Settings launched `ACTION_VIEW` unguarded
@@ -63,6 +64,10 @@ internal fun SettingsActivity.openSwipeDebugActivity() {
 internal fun SettingsActivity.openDictionaryManager() {
         // Launch our 4-tab Dictionary Manager (Active, Disabled, User, Custom)
         startActivity(Intent(this, DictionaryManagerActivity::class.java))
+}
+
+internal fun SettingsActivity.openTextShortcuts() {
+        startActivity(Intent(this, TextShortcutsActivity::class.java))
 }
 
 internal fun SettingsActivity.openLayoutManager() {

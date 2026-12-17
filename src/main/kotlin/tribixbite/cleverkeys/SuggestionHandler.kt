@@ -1826,6 +1826,11 @@ class SuggestionHandler(
             nextWordSuggestionsActive || tappedOrigin == SuggestionOrigin.NEXT_WORD
         nextWordSuggestionsActive = false
 
+        // A text shortcut's full text (Settings → Text Shortcuts): replaces the typed abbreviation.
+        if (tappedOrigin == SuggestionOrigin.SHORTCUT) {
+            return commitShortcutExpansion(word, ic, editorInfo)
+        }
+
         // R3: Route the special-suggestion protocol through the shared typed
         // routing decision (single source of truth) instead of ad-hoc prefix
         // parsing. routeSuggestionSelection is pure and unit-tested.
@@ -3731,6 +3736,32 @@ class SuggestionHandler(
     }
 
     /**
+     * A tap on a text shortcut's full text: it replaces the typed abbreviation (and is followed by
+     * a space), like a word picked from the bar. Learns nothing: an expansion is the user's own
+     * text, not a word to add to the dictionary or to count.
+     */
+    private fun commitShortcutExpansion(expansion: String, ic: InputConnection?, editorInfo: EditorInfo?): String? {
+        if (ic == null || isTerminalEditor(editorInfo)) return null
+        val typed = contextTracker.getCurrentWord()
+        if (typed.isNotEmpty()) ic.deleteSurroundingText(typed.length, 0)
+        ic.commitText("$expansion ", 1)
+
+        // The expansion replaces the typed partial, so the partial must not be flushed again later.
+        pendingTypedWord = null
+        pendingJoinerStem = null
+        // Next-word context: the last word the expansion ends with.
+        expansion.trim().split(Regex("\\s+")).lastOrNull()
+            ?.trim { !it.isLetterOrDigit() }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { updateContext(it, ic) }
+
+        contextTracker.clearCurrentWord()
+        predictionCoordinator.getWordPredictor()?.reset()
+        suggestionBar?.clearSuggestions()
+        return null
+    }
+
+    /**
      * Handle autocorrect undo: replace the autocorrected word with the original, then OFFER the
      * "Add “x” to dictionary?" prompt for it (learning-toggle audit G2, maintainer decision
      * 2026-11-29). The undo never adds by itself: the tap asked to restore a word, not to keep it
@@ -5372,7 +5403,15 @@ class SuggestionHandler(
 
                 // Bind a stable non-null local: `result` is a reassignable `var` captured by the
                 // lambda (WP9 step 5 dual-search), so Kotlin can't smart-cast it after the guard.
-                val prediction = result ?: return@cancelAndSubmit
+                // A text shortcut typed in full (Settings → Text Shortcuts) has its full text offered
+                // first. Read here, on the worker. Never in a terminal (a tap there cannot verify
+                // the line) nor for a word a paste left at the caret.
+                val shortcutExpansion = if (!inTerminal && offersChipForCaretWord) {
+                    TextShortcuts.expansionFor(context, partial)
+                } else null
+                val prediction = result
+                    ?: (if (shortcutExpansion != null) PredictionResult(emptyList(), emptyList()) else null)
+                    ?: return@cancelAndSubmit
                 if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
 
                 // v1.2.0: Apply contraction transformation (e.g., "dont" -> "don't")
@@ -5458,6 +5497,14 @@ class SuggestionHandler(
                         prediction.metas?.getOrNull(i)
                             ?: SuggestionMeta(SuggestionOrigin.DICTIONARY_PREFIX)
                     )
+                }
+
+                // The shortcut's full text leads the bar and replaces nothing; a tap on it is routed
+                // by its SHORTCUT origin ([commitShortcutExpansion]).
+                if (shortcutExpansion != null && mergedWords.none { it == shortcutExpansion }) {
+                    mergedWords.add(0, shortcutExpansion)
+                    mergedScores.add(0, prediction.scores.firstOrNull()?.plus(2000) ?: 20000)
+                    mergedMetas.add(0, SuggestionMeta(SuggestionOrigin.SHORTCUT))
                 }
 
                 // Apply capitalization transformation if user started with uppercase
