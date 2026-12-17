@@ -93,6 +93,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "number_row" to PrefValue.Str(Defaults.NUMBER_ROW),
     "number_entry_layout" to PrefValue.Str(Defaults.NUMBER_ENTRY_LAYOUT),
     "scale_numpad_height" to PrefValue.Bool(Defaults.SCALE_NUMPAD_HEIGHT),
+    "fixed_keyboard_height" to PrefValue.Bool(Defaults.FIXED_KEYBOARD_HEIGHT),
 
     // ── Input behavior ───────────────────────────────────────────────
     "vibrate_custom" to PrefValue.Bool(Defaults.VIBRATE_CUSTOM),

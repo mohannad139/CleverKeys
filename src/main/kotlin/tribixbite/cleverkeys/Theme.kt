@@ -627,7 +627,10 @@ class Theme {
             // With scale_numpad_height enabled,
             // use the actual keysHeight as divisor so rows scale up to fill the full
             // keyboard height, making keys easier to hit on small screens (#58).
-            val heightDivisor = if (config.scale_numpad_height && layout.numpad_height) {
+            // Personal addition: with fixed_keyboard_height every layout divides by its own height,
+            // so the whole keyboard takes the same share of the screen whatever its row count.
+            val heightDivisor = if (config.fixed_keyboard_height ||
+                (config.scale_numpad_height && layout.numpad_height)) {
                 layout.keysHeight
             } else {
                 3.95f

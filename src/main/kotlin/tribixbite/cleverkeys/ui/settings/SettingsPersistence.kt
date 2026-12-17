@@ -303,6 +303,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         keyboardHeightLandscape = prefs.getSafeInt("keyboard_height_landscape", Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
         refreshUnfoldedHeights()
         scaleNumpadHeight = prefs.getSafeBoolean("scale_numpad_height", Defaults.SCALE_NUMPAD_HEIGHT)
+        fixedKeyboardHeight = prefs.getSafeBoolean("fixed_keyboard_height", Defaults.FIXED_KEYBOARD_HEIGHT)
 
         // Adaptive layout settings (percentages)
         marginBottomPortrait = prefs.getSafeInt(MarginPrefKeys.BOTTOM_PORTRAIT, Defaults.MARGIN_BOTTOM_PORTRAIT)

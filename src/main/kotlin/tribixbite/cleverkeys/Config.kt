@@ -92,6 +92,8 @@ object Defaults {
     const val NUMBER_ENTRY_LAYOUT = "pin"
     // Scale numeric keyboards (PIN/numpad) to fill full keyboard height
     const val SCALE_NUMPAD_HEIGHT = true
+    /** Personal addition: every layout takes the same total keyboard height (rows stretch or shrink). */
+    const val FIXED_KEYBOARD_HEIGHT = false
 
     // Margin settings (percentages of screen dimension)
     // Bottom margin as % of screen height
@@ -1216,6 +1218,9 @@ class Config private constructor(
     /** The layout the numeric pane is replaced with (`numpad_layout` = `layout:<name>`), or null. */
     @JvmField var numpad_layout_source: String? = null
     @JvmField var scale_numpad_height = Defaults.SCALE_NUMPAD_HEIGHT
+
+    /** Rows divide the keyboard height by the layout's own row count: one total height for every layout. */
+    @JvmField var fixed_keyboard_height = Defaults.FIXED_KEYBOARD_HEIGHT
     @JvmField var add_number_row = false
     @JvmField var number_row_symbols = false
     @JvmField var swipe_dist_px = 0f
@@ -1603,6 +1608,7 @@ class Config private constructor(
         inverse_numpad = numpadLayoutPref == "low_first"
         numpad_layout_source = NumpadLayoutChoice.nameOf(numpadLayoutPref)
         scale_numpad_height = safeGetBoolean(_prefs, "scale_numpad_height", Defaults.SCALE_NUMPAD_HEIGHT)
+        fixed_keyboard_height = safeGetBoolean(_prefs, "fixed_keyboard_height", Defaults.FIXED_KEYBOARD_HEIGHT)
 
         val number_row = safeGetString(_prefs, "number_row", Defaults.NUMBER_ROW)
         add_number_row = number_row != "no_number_row"

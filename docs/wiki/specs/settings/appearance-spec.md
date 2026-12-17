@@ -215,6 +215,7 @@ are shown.
 | **Keyboard Height (Inner Screen)** | `keyboard_height_unfolded` | follows Portrait Height until set | 20-60; slider enabled only when `FoldStateTracker.isFoldableDevice` (`AppearanceSection.kt:59`) |
 | **Landscape Height (Inner Screen)** | `keyboard_height_landscape_unfolded` | follows Landscape Height until set | 20-60; same foldable gate (`AppearanceSection.kt:73`) |
 | **Scale Numpad Height** | `scale_numpad_height` | true | bool — explicitly opted-in layouts (`numpad_height=true`) stretch rows to the full keyboard height; bottom-row-free compact layouts retain normal row height (consumer `Theme.kt`; #58/#90) |
+| **Fixed keyboard height** | `fixed_keyboard_height` | false | bool — personal addition: every layout divides the keyboard height by its own row count, so the whole keyboard takes the same share of the screen. Off = rows keep one size and the keyboard grows with rows. |
 | **Bottom Margin (Portrait)** | `margin_bottom_portrait` | 0 | 0-30 (% of screen height) |
 | **Bottom Margin (Landscape)** | `margin_bottom_landscape` | 0 | 0-30 |
 | **Left Margin (Portrait)** | `margin_left_portrait` | 1 | 0-45 (% of screen width); UI caps left+right at 90 combined |

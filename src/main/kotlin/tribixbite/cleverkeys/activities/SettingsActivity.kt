@@ -321,6 +321,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var keyboardHeightUnfolded by mutableIntStateOf(Defaults.KEYBOARD_HEIGHT_PORTRAIT)
     internal var keyboardHeightLandscapeUnfolded by mutableIntStateOf(Defaults.KEYBOARD_HEIGHT_LANDSCAPE)
     internal var scaleNumpadHeight by mutableStateOf(Defaults.SCALE_NUMPAD_HEIGHT)  // F-8 / #58: numpad row scaling
+    internal var fixedKeyboardHeight by mutableStateOf(Defaults.FIXED_KEYBOARD_HEIGHT) // personal: one total height for every layout
     internal var vibrationEnabled by mutableStateOf(Defaults.HAPTIC_ENABLED)
     internal var debugEnabled by mutableStateOf(Defaults.DEBUG_ENABLED)
     internal var clipboardHistoryEnabled by mutableStateOf(Defaults.CLIPBOARD_HISTORY_ENABLED)

@@ -3293,4 +3293,7 @@
     <string name="input_numpad_layout_source_title">Numpad Layout Source</string>
     <string name="input_numpad_layout_source_desc">The layout used for the numeric keypad and number fields</string>
     <string name="input_numpad_layout_missing">%1$s (not available)</string>
+    <!-- Fixed keyboard height (personal addition) -->
+    <string name="appearance_fixed_height_title">Fixed keyboard height</string>
+    <string name="appearance_fixed_height_desc">Keep the keyboard\'s total height the same for every layout: rows get taller with fewer rows and shorter with more</string>
 </resources>

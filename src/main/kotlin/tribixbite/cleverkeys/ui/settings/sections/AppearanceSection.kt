@@ -97,6 +97,17 @@ internal fun SettingsActivity.AppearanceSection() {
                     }
                 )
 
+                // Personal addition: one total keyboard height for every layout.
+                SettingsSwitch(
+                    title = stringResource(R.string.appearance_fixed_height_title),
+                    description = stringResource(R.string.appearance_fixed_height_desc),
+                    checked = fixedKeyboardHeight,
+                    onCheckedChange = {
+                        fixedKeyboardHeight = it
+                        saveSetting("fixed_keyboard_height", it)
+                    }
+                )
+
                 SettingsSlider(
                     title = stringResource(R.string.appearance_bottom_margin_portrait_title),
                     description = stringResource(R.string.appearance_bottom_margin_portrait_desc),
