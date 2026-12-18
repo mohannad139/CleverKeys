@@ -2353,6 +2353,14 @@ class SuggestionHandler(
                     clearRejectedCommitState()
                     return null
                 }
+                // Personal patch (not upstream): some editors drop or ignore a trailing space that
+                // is committed together with the word (Claude's message box: the word goes in,
+                // the space does not; WhatsApp takes both). Read back what stands before the caret
+                // and, when it is still the word's last letter, commit the missing space on its own.
+                if (addedTrailingSpace && terminalAppend == null && !inPasswordField) {
+                    ensureTrailingSpaceAfterCommit(inputConnection, insertedWord)
+                }
+
                 // Track the exact spelling acknowledged by the editor, including a
                 // typed partial's capitalization, rather than the offered candidate.
                 processedWord = capitalizedWord
@@ -3733,6 +3741,24 @@ class SuggestionHandler(
 
         // Tappable confirmation; its undo takes the word out of the dictionary, not the field.
         confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
+    }
+
+    /**
+     * The editor did not keep the space that was committed with [word]: the character before the
+     * caret is still [word]'s last letter (a space that became a no-break space, a stale readback
+     * or an editor without readback never matches, so nothing is added then). Commit the space
+     * alone, the way the space bar does.
+     */
+    private fun ensureTrailingSpaceAfterCommit(ic: InputConnection, word: String) {
+        if (word.isEmpty()) return
+        val before = try {
+            ic.getTextBeforeCursor(1, 0)
+        } catch (e: Exception) {
+            null
+        }
+        if (before.isNullOrEmpty() || before[before.length - 1] != word[word.length - 1]) return
+        Log.w(TAG, "Trailing space missing after a committed suggestion; committing it separately")
+        ic.commitText(" ", 1)
     }
 
     /**
