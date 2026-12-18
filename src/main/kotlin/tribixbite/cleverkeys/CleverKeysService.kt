@@ -818,6 +818,15 @@ class CleverKeysService : InputMethodService(),
         _configManager.refresh(resources)
     }
 
+    /**
+     * A numeric pane built from a layout of the user's list was shown or left (see
+     * [LayoutManager.setSpecialLayout]): re-resolve the theme, which re-inflates the keyboard view
+     * when that layout's theme binding differs from the text layout's.
+     */
+    fun onSpecialLayoutThemeBindingChanged() {
+        refresh_config()
+    }
+
     // ConfigChangeListener implementation (v1.32.345)
 
     /**

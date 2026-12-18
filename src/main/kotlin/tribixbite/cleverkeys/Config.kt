@@ -1279,6 +1279,15 @@ class Config private constructor(
      * [layouts]. Resolved by [LayoutThemeBinding.effective] when the layouts are loaded.
      */
     @JvmField var layout_themes: List<String?> = emptyList()
+
+    /**
+     * Personal addition: index (into [layouts]) of the layout the numeric pane on screen was built
+     * from (Settings → Numpad Layout → a layout from the list), or -1. While it is set that layout's
+     * own theme binding governs the theme, not the current text layout's, so a layout made for the
+     * numpad and bound to a theme shows it in a number field whatever text layout is selected.
+     * Set by [LayoutManager.setSpecialLayout] / [LayoutManager.clearSpecialLayout].
+     */
+    @JvmField var special_layout_binding_index: Int = -1
     /** Non-null while the current layout's theme binding is rendered (then == [themeName]). */
     @JvmField var layout_bound_theme: String? = null
     /**
@@ -2072,7 +2081,7 @@ class Config private constructor(
         val embeddedSpecs = (layout_embedded_themes as List<tribixbite.cleverkeys.theme.ThemeSpec?>?) ?: emptyList()
         val active = LayoutThemeBinding.resolve(
             bindings = layout_themes,
-            currentIndex = get_current_layout(),
+            currentIndex = special_layout_binding_index.takeIf { it >= 0 } ?: get_current_layout(),
             globalTheme = user_theme_name,
             isAvailable = themeAvailability ?: { true },
             // The embedded id names its base (the global theme), so a global-theme change under

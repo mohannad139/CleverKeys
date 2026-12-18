@@ -363,6 +363,8 @@ class KeyboardComponentGraph(
         } else if (defaultLayout != null) {
             // First call - initialize LayoutManager with default layout, plus its bridge
             layoutManager = LayoutManager(service, config, defaultLayout)
+            // A numeric pane built from a layout of the user's list brings that layout's theme.
+            layoutManager.onThemeBindingChanged = { service.onSpecialLayoutThemeBindingChanged() }
             layoutBridge = LayoutBridge.create(layoutManager, keyboardViewProvider)
         } else {
             // defaultLayout is null - return null result

@@ -39,6 +39,20 @@ class LayoutManager(
     private var currentSpecialLayout: KeyboardData? = null
 
     /**
+     * The numeric pane [loadNumericPane] built last and the index (into `config.layouts`) of the
+     * layout it came from, or -1: what [setSpecialLayout] needs to tell whose theme binding applies.
+     */
+    private var numericPane: KeyboardData? = null
+    private var numericPaneBindingIndex = -1
+
+    /**
+     * Called when showing or leaving a numeric pane built from a layout of the user's list changes
+     * which layout's theme binding governs (the service re-resolves the theme, which re-inflates
+     * the view if it differs). Set by the component graph; null in tests.
+     */
+    var onThemeBindingChanged: (() -> Unit)? = null
+
+    /**
      * Name of the locale layout last delivered WITH `followSelection` — what the "nothing changed"
      * guard in [setLocaleTextLayout] compares against. Not [localeTextLayout]: an unfollowed
      * fallback in between (QWERTY (US) for a failed subtype resolution) would make the next real
@@ -173,7 +187,15 @@ class LayoutManager(
      */
     fun setSpecialLayout(layout: KeyboardData): KeyboardData {
         currentSpecialLayout = layout
+        updateSpecialThemeBinding(if (layout === numericPane) numericPaneBindingIndex else -1)
         return layout
+    }
+
+    /** Make the theme follow the layout the pane came from (-1: the current text layout again). */
+    private fun updateSpecialThemeBinding(index: Int) {
+        if (config.special_layout_binding_index == index) return
+        config.special_layout_binding_index = index
+        onThemeBindingChanged?.invoke()
     }
 
     /**
@@ -183,6 +205,7 @@ class LayoutManager(
      */
     fun clearSpecialLayout(): KeyboardData {
         currentSpecialLayout = null
+        updateSpecialThemeBinding(-1)
         return current_layout()
     }
 
@@ -232,10 +255,17 @@ class LayoutManager(
             val assigned = (if (id > 0) loadLayout(id) else null)
                 ?: config.layouts.firstOrNull { it != null && it.name == name }
             if (assigned != null) {
-                return LayoutModifier.modify_numpad(assigned, current_layout_unmodified())
+                val pane = LayoutModifier.modify_numpad(assigned, current_layout_unmodified())
+                numericPane = pane
+                numericPaneBindingIndex = assigned.name
+                    ?.let { n -> config.layouts.indexOfFirst { it != null && it.name == n } } ?: -1
+                return pane
             }
         }
-        return loadNumpad(R.raw.numeric)
+        val builtIn = loadNumpad(R.raw.numeric)
+        numericPane = builtIn
+        numericPaneBindingIndex = -1
+        return builtIn
     }
 
     /**
