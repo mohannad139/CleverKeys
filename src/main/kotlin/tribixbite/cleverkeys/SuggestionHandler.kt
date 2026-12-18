@@ -2244,14 +2244,18 @@ class SuggestionHandler(
                     try {
                         // SAS-1: read TWO chars — straight quotes " and ' are opener vs
                         // possessive/closing depending on the char before them
-                        val textBefore = inputConnection.getTextBeforeCursor(2, 0)
+                        // 32 characters, not 2: a bracket's role depends on the text direction
+                        // before it (mirrored in right-to-left text, SmartAutoSpace.closesGroup).
+                        val textBefore = inputConnection.getTextBeforeCursor(32, 0)
                         if (textBefore != null && textBefore.isNotEmpty()) {
                             val prevChar = textBefore.last()
                             val charBeforePrev =
                                 if (textBefore.length >= 2) textBefore[textBefore.length - 2] else null
                             // SAS-1: no leading auto-space after opening punctuation
                             // ( [ { " ' “ ‘ ¿ ¡ — `("` + swipe "word" → `(word`, not `( word`
-                            SmartAutoSpace.needsLeadingSpace(prevChar, charBeforePrev)
+                            SmartAutoSpace.needsLeadingSpace(
+                                prevChar, charBeforePrev, SmartAutoSpace.isRtlContext(textBefore)
+                            )
                         } else {
                             false
                         }

@@ -42,7 +42,7 @@ object SmartAutoSpace {
      * pulls back onto the word (2026-11-06).
      */
     private val CLOSING_PUNCTUATION =
-        setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '”', '’', '…', '\'', '।', '॥')
+        setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '”', '’', '…', '\'', '।', '॥', '؟', '،', '؛')
 
     /**
      * Feature A: is [prevChar] (the char immediately before the insertion
@@ -55,7 +55,9 @@ object SmartAutoSpace {
      * - anything else (letter/digit/closer) → possessive or closing quote —
      *   keep the space (`kids'` + swipe → `kids' toys`, `said."` → `said." Next`)
      */
-    fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?): Boolean {
+    fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?, rtl: Boolean = false): Boolean {
+        // In right-to-left text the brackets are typed mirrored (see [closesGroup]).
+        if (isBracket(prevChar)) return !closesGroup(prevChar, rtl)
         if (prevChar in UNAMBIGUOUS_OPENERS) return true
         if (prevChar == '"' || prevChar == '\'') {
             return charBeforePrev == null ||
@@ -71,11 +73,47 @@ object SmartAutoSpace {
      * auto_space_before_suggestion, #151 sync-suppressed fields — is applied
      * by the callers BEFORE consulting this.)
      */
-    fun needsLeadingSpace(prevChar: Char, charBeforePrev: Char?): Boolean =
-        !prevChar.isWhitespace() && !isOpeningPunctuation(prevChar, charBeforePrev)
+    fun needsLeadingSpace(prevChar: Char, charBeforePrev: Char?, rtl: Boolean = false): Boolean =
+        !prevChar.isWhitespace() && !isOpeningPunctuation(prevChar, charBeforePrev, rtl)
 
     /** Feature B: closing punctuation that attaches to the previous word. */
     fun isClosingPunctuation(c: Char): Boolean = c in CLOSING_PUNCTUATION
+
+    // ==================== Brackets in right-to-left text (personal addition) ====================
+    // A right-to-left keyboard types the bracket keys mirrored: the key that OPENS a group in
+    // Arabic text produces `)` (drawn as an opening mark there) and the one that closes it
+    // produces `(`. Read literally, `)` swallowed the space before the opening mark and `(` left
+    // the space before the closing one. So in right-to-left text the roles swap.
+
+    fun isBracket(c: Char): Boolean = c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}'
+
+    /**
+     * Is the text before the caret right-to-left? The first strongly directional character found
+     * scanning back from the caret decides (brackets, digits, spaces and marks have no direction
+     * of their own); with none, left-to-right.
+     */
+    fun isRtlContext(textBefore: CharSequence?): Boolean {
+        if (textBefore == null) return false
+        for (i in textBefore.length - 1 downTo 0) {
+            when (Character.getDirectionality(textBefore[i])) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+                else -> Unit
+            }
+        }
+        return false
+    }
+
+    /**
+     * Does typing [c] close a group, so that it attaches to the word before it? Brackets follow
+     * [rtl] (mirrored in right-to-left text); every other mark is [isClosingPunctuation].
+     */
+    fun closesGroup(c: Char, rtl: Boolean): Boolean = when (c) {
+        ')', ']', '}' -> !rtl
+        '(', '[', '{' -> rtl
+        else -> isClosingPunctuation(c)
+    }
 
     // ==================== Feature C: a space before opening punctuation ====================
     // Maintainer 2026-11-07 ("Space before opening punctuation", default on): when swipe typing,
@@ -141,6 +179,8 @@ object SmartAutoSpace {
      * [apostropheRole] is [ApostropheRole.OPENING].
      */
     fun isSpacedOpener(c: Char, textBefore: CharSequence): Boolean = when (c) {
+        // Brackets: the mirrored pair in right-to-left text (see [closesGroup]).
+        '(', '[', '{', ')', ']', '}' -> !closesGroup(c, isRtlContext(textBefore))
         in SPACED_OPENERS -> true
         '"' -> textBefore.count { it == '"' } % 2 == 0
         '\'' -> apostropheRole(textBefore.trimEnd()) == ApostropheRole.OPENING

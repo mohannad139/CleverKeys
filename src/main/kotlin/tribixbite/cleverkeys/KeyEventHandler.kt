@@ -630,9 +630,17 @@ class KeyEventHandler(
             val smartPuncEnabled = Config.globalConfig().smart_punctuation
             val isPunctChar = isSmartPunctuationChar(char)
             val isQuote = isQuoteChar(char)
+            val isBracket = SmartAutoSpace.isBracket(char)
 
-            if (smartPuncEnabled && (isPunctChar || isQuote)) {
+            if (smartPuncEnabled && (isPunctChar || isQuote || isBracket)) {
                 val textBefore = conn.getTextBeforeCursor(500, 0)  // Get enough context for quote counting
+                // Brackets are typed mirrored in right-to-left text, so which one closes depends
+                // on the text before the caret (other marks do not).
+                val closesGroup = if (isBracket) {
+                    SmartAutoSpace.closesGroup(char, SmartAutoSpace.isRtlContext(textBefore))
+                } else {
+                    isPunctChar
+                }
                 val selection = PredictionContextTracker.currentSelection(conn)
                 // A range can start at the old auto-space stamp. Replacing that range
                 // must preserve the space before it; cursor-start equality is insufficient.
@@ -652,7 +660,7 @@ class KeyEventHandler(
                 if (openingApostrophe) {
                     // Keep the automatic space: `said ` + `'` → `said '`.
                     markApostropheAfterCommit = true
-                } else if (isPunctChar && eligible) {
+                } else if (closesGroup && eligible) {
                     // Closing punctuation: swallow the automatic space to attach to the word
                     deleteBeforeCursor(conn, 1)
                     attachedCloser = true
@@ -685,7 +693,9 @@ class KeyEventHandler(
                 if (SmartAutoSpace.needsSpaceBeforeOpener(char, before, wordEndStamp, cursorNow)) {
                     textToCommit = " $char"
                     if (char == '\'') markApostropheAfterCommit = true
-                } else if (isSmartPunctuationChar(char) || (isQuoteChar(char) && isClosingQuote(char, before))) {
+                } else if ((if (SmartAutoSpace.isBracket(char)) SmartAutoSpace.closesGroup(char, SmartAutoSpace.isRtlContext(before))
+                            else isSmartPunctuationChar(char)) ||
+                    (isQuoteChar(char) && isClosingQuote(char, before))) {
                     attachedCloser = true
                 }
             }
