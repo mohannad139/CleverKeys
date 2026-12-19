@@ -65,13 +65,21 @@ class Emoji protected constructor(bytecode: String) {
         // Skin-tone grouping: Fitzpatrick modifiers U+1F3FB..U+1F3FF. Supplementary-plane
         // code points, so iterate by code point rather than by UTF-16 char.
         private val SKIN_TONE_MODIFIERS = 0x1F3FB..0x1F3FF
+        // VARIATION SELECTOR-15/16: present on the default (no-modifier) variant of many
+        // emoji (e.g. the hand in U+1F590 U+FE0F) but absent once a tone modifier is
+        // attached (U+1F590 U+1F3FB needs no VS). Stripped too, or the default and the
+        // light-tone variant hash to different "bases" and never collapse together.
+        private const val VARIATION_SELECTOR_15 = 0xFE0E
+        private const val VARIATION_SELECTOR_16 = 0xFE0F
 
         private fun stripSkinTone(s: String): String {
             val sb = StringBuilder(s.length)
             var i = 0
             while (i < s.length) {
                 val cp = s.codePointAt(i)
-                if (cp !in SKIN_TONE_MODIFIERS) sb.appendCodePoint(cp)
+                if (cp !in SKIN_TONE_MODIFIERS &&
+                    cp != VARIATION_SELECTOR_15 && cp != VARIATION_SELECTOR_16
+                ) sb.appendCodePoint(cp)
                 i += Character.charCount(cp)
             }
             return sb.toString()

@@ -41,7 +41,11 @@ class EmojiVariantPickerManager(private val context: Context) {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            isFocusable = true
+            // Must be false — a focusable popup steals window focus from the IME's content
+            // pane and the system treats that as the keyboard losing focus, closing it.
+            // Taps don't need focus, only typed key events do, so non-focusable is still
+            // fully tappable (see the same pattern in KeyboardReceiver's GIF action popup).
+            isFocusable = false
             isTouchable = true
             isOutsideTouchable = true
             elevation = 8f
