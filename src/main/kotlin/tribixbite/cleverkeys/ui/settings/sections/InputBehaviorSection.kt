@@ -339,6 +339,18 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     }
                 )
 
+                // Personal addition: a space after the marks.
+                SettingsSwitch(
+                    title = stringResource(R.string.input_auto_space_after_punctuation_title),
+                    description = stringResource(R.string.input_auto_space_after_punctuation_desc),
+                    checked = autoSpaceAfterPunctuation,
+                    onCheckedChange = {
+                        autoSpaceAfterPunctuation = it
+                        saveSetting("auto_space_after_punctuation", it)
+                        Config.globalConfig().auto_space_after_punctuation = it
+                    }
+                )
+
                 SettingsSwitch(
                     title = stringResource(R.string.input_space_before_opening_punctuation_title),
                     description = stringResource(R.string.input_space_before_opening_punctuation_desc),

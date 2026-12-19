@@ -115,6 +115,7 @@ object SettingsResetPolicy {
         put("autocapitalize_i_words", Defaults.AUTOCAPITALIZE_I_WORDS)
         put("double_space_to_period", Defaults.DOUBLE_SPACE_TO_PERIOD)
         put("smart_punctuation", Defaults.SMART_PUNCTUATION)
+        put("auto_space_after_punctuation", Defaults.AUTO_SPACE_AFTER_PUNCTUATION)
         put("space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION)
         put("tap_duration_threshold", Defaults.TAP_DURATION_THRESHOLD)
 

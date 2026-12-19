@@ -666,7 +666,9 @@ class KeyEventHandler(
                     attachedCloser = true
                     // v1.2.8: For sentence-ending punctuation, add space after so autocap triggers
                     // "hello " + "." → "hello. " (enables getCursorCapsMode to detect sentence end)
-                    if (isSentenceEndingPunctuation(char)) {
+                    // Personal addition: with "Space after punctuation" every closing mark
+                    // that took the automatic space gives its own back after it.
+                    if (isSentenceEndingPunctuation(char) || config.auto_space_after_punctuation) {
                         textToCommit = "$char "
                         // SAS-1: re-mark the re-added space as auto-inserted (with a
                         // fresh position stamp) AFTER the commit below — chaining.
@@ -682,6 +684,23 @@ class KeyEventHandler(
                         attachedCloser = true
                     }
                     // Opening quote: keep the space (do nothing)
+                }
+            }
+
+            // Personal addition (Settings → Space After Punctuation): a mark typed straight after
+            // a word's last letter brings its own space, at the end of the word only (nothing
+            // after it that continues a word) and never after a digit or inside a number or a
+            // dotted name: `, ; ! ? ؟ ، ؛` only. A closing mark that swallowed the automatic
+            // space is handled above.
+            if (config.auto_space_after_punctuation && !reMarkAutoSpaceAfterCommit &&
+                char in SPACE_AFTER_MARKS
+            ) {
+                val prev = conn.getTextBeforeCursor(1, 0)?.lastOrNull()
+                val next = conn.getTextAfterCursor(1, 0)?.firstOrNull()
+                val selectionCollapsed = try { conn.getSelectedText(0).isNullOrEmpty() } catch (_: Exception) { false }
+                if (prev != null && prev.isLetter() && (next == null || !next.isLetterOrDigit()) && selectionCollapsed) {
+                    textToCommit = "$char "
+                    reMarkAutoSpaceAfterCommit = true
                 }
             }
 
@@ -2224,6 +2243,9 @@ class KeyEventHandler(
     }
 
     companion object {
+        /** Marks that bring a space after them when typed straight after a word (see sendText). */
+        private val SPACE_AFTER_MARKS = setOf(',', ';', '!', '?', '\u061F', '\u060C', '\u061B')
+
         private const val TAG = "KeyEventHandler"
         /** Chars read on each side of the cursor when looking for a Replace-popup span. */
         private const val REPLACE_SPAN_PROBE_CHARS = 64

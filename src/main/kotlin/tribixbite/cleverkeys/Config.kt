@@ -143,6 +143,8 @@ object Defaults {
     // ON makes Enter insert a newline in multi-line fields; see EditorInfoHelper.shouldSwapEnterActionKey.
     const val ENTER_ALWAYS_NEWLINE = false
     const val SMART_PUNCTUATION = true
+    /** Personal addition: a space after , ; ! ? ؟ ، ؛ (and after a closing mark that took the automatic space). */
+    const val AUTO_SPACE_AFTER_PUNCTUATION = true
     // An opening mark (`(` `"` `'` `$` `@` …) typed straight after a swiped or chosen word gets a
     // space before it (SmartAutoSpace Feature C, maintainer 2026-11-07).
     const val SPACE_BEFORE_OPENING_PUNCTUATION = true
@@ -1491,6 +1493,7 @@ class Config private constructor(
     @JvmField var double_space_to_period = Defaults.DOUBLE_SPACE_TO_PERIOD // Enable double-space-to-period feature
     @JvmField var double_space_threshold = Defaults.DOUBLE_SPACE_THRESHOLD.toLong() // Max time between spaces for period replacement (ms)
     @JvmField var smart_punctuation = Defaults.SMART_PUNCTUATION // Attach punctuation to end of last word (no space before)
+    @JvmField var auto_space_after_punctuation = Defaults.AUTO_SPACE_AFTER_PUNCTUATION // Space after a typed , ; ! ? ؟ ، ؛
     @JvmField var space_before_opening_punctuation = Defaults.SPACE_BEFORE_OPENING_PUNCTUATION // Space before ( " ' $ @ after a committed word
     @JvmField var swipe_min_dwell_time = Defaults.SWIPE_MIN_DWELL_TIME.toLong() // Min time to register a key during swipe (ms)
     @JvmField var swipe_noise_threshold = Defaults.SWIPE_NOISE_THRESHOLD // Min distance to register movement (pixels)
@@ -1870,6 +1873,7 @@ class Config private constructor(
         double_space_threshold = safeGetIntIn(_prefs, "double_space_threshold", Defaults.DOUBLE_SPACE_THRESHOLD,
             SettingsRanges.ImportEnvelope.DOUBLE_SPACE_THRESHOLD).toLong()
         smart_punctuation = safeGetBoolean(_prefs, "smart_punctuation", Defaults.SMART_PUNCTUATION)
+        auto_space_after_punctuation = safeGetBoolean(_prefs, "auto_space_after_punctuation", Defaults.AUTO_SPACE_AFTER_PUNCTUATION)
         space_before_opening_punctuation = safeGetBoolean(_prefs,
             "space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION,
         )

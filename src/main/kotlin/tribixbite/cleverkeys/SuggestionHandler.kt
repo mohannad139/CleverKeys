@@ -100,6 +100,7 @@ class SuggestionHandler(
         /** Apostrophes a word can carry (`cat's`, `cat’s`), for [wordStandsAtEnd]'s word run. */
         private val WORD_APOSTROPHES = charArrayOf('\'', '\u2019')
         private const val TAG = "SuggestionHandler"
+        private const val TRAILING_SPACE_CHECK_DELAY_MS = 150L
 
         /** A suffix edit stamps at most: pre-edit caret, owned-tail selection, final caret. */
         private const val MAX_SUFFIX_CALLBACKS = 3
@@ -2357,12 +2358,12 @@ class SuggestionHandler(
                     clearRejectedCommitState()
                     return null
                 }
-                // Personal patch (not upstream): some editors drop or ignore a trailing space that
-                // is committed together with the word (Claude's message box: the word goes in,
-                // the space does not; WhatsApp takes both). Read back what stands before the caret
-                // and, when it is still the word's last letter, commit the missing space on its own.
+                // Personal patch (not upstream): some editors drop the trailing space committed
+                // together with the word (Claude's message box: the word goes in, the space does
+                // not; WhatsApp takes both) and answer a reading straight after the commit with
+                // stale text. So look again a moment later, when the editor has settled.
                 if (addedTrailingSpace && terminalAppend == null && !inPasswordField) {
-                    ensureTrailingSpaceAfterCommit(inputConnection, insertedWord)
+                    scheduleTrailingSpaceCheck(inputConnection, insertedWord)
                 }
 
                 // Track the exact spelling acknowledged by the editor, including a
@@ -3747,22 +3748,32 @@ class SuggestionHandler(
         confirmDictionaryAdd(add.stored, add.outcome, R.string.suggestion_added_to_dictionary, add.list)
     }
 
+    private val trailingSpaceCheckHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     /**
-     * The editor did not keep the space that was committed with [word]: the character before the
-     * caret is still [word]'s last letter (a space that became a no-break space, a stale readback
-     * or an editor without readback never matches, so nothing is added then). Commit the space
-     * alone, the way the space bar does.
+     * A moment after [word] was committed with a trailing space, make sure the editor kept it.
+     * When the text before the caret still ends exactly with [word] (no space, nothing typed
+     * since), press the space key: a key event, because an editor that drops the space of a
+     * commit mangles a commit of a lone space as well. Anything typed in the meantime means the
+     * keystroke path (the trailing-space watch, #151) took over and nothing is added.
      */
-    private fun ensureTrailingSpaceAfterCommit(ic: InputConnection, word: String) {
+    private fun scheduleTrailingSpaceCheck(ic: InputConnection, word: String) {
         if (word.isEmpty()) return
-        val before = try {
-            ic.getTextBeforeCursor(1, 0)
-        } catch (e: Exception) {
-            null
-        }
-        if (before.isNullOrEmpty() || before[before.length - 1] != word[word.length - 1]) return
-        Log.w(TAG, "Trailing space missing after a committed suggestion; committing it separately")
-        ic.commitText(" ", 1)
+        trailingSpaceCheckHandler.removeCallbacksAndMessages(null)
+        trailingSpaceCheckHandler.postDelayed({
+            try {
+                if (contextTracker.getCurrentWord().isNotEmpty()) return@postDelayed
+                val before = ic.getTextBeforeCursor(word.length, 0)?.toString()
+                if (before != word) return@postDelayed
+                Log.w(TAG, "Trailing space missing after a committed suggestion; pressing space")
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))
+                // The space is in now: nothing is owed on the next keystroke.
+                contextTracker.clearTrailingSpaceWatch()
+            } catch (e: Exception) {
+                // A connection that went away (the field changed) needs no repair.
+            }
+        }, TRAILING_SPACE_CHECK_DELAY_MS)
     }
 
     /**

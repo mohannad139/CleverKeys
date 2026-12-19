@@ -3296,4 +3296,7 @@
     <!-- Fixed keyboard height (personal addition) -->
     <string name="appearance_fixed_height_title">Fixed keyboard height</string>
     <string name="appearance_fixed_height_desc">Keep the keyboard\'s total height the same for every layout: rows get taller with fewer rows and shorter with more</string>
+    <!-- Space after punctuation (personal addition) -->
+    <string name="input_auto_space_after_punctuation_title">Space After Punctuation</string>
+    <string name="input_auto_space_after_punctuation_desc">Add a space after , ; ! ? ؟ ، ؛ typed after a word, and after any closing mark that replaced the automatic space</string>
 </resources>
