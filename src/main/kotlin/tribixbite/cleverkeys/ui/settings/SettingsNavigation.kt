@@ -15,6 +15,7 @@ import tribixbite.cleverkeys.R
 import tribixbite.cleverkeys.GeometricSettingsActivity
 import tribixbite.cleverkeys.SettingsActivity
 import tribixbite.cleverkeys.SwipeDebugActivity
+import tribixbite.cleverkeys.InputTraceActivity
 import tribixbite.cleverkeys.TextShortcutsActivity
 
 /**
@@ -64,6 +65,10 @@ internal fun SettingsActivity.openSwipeDebugActivity() {
 internal fun SettingsActivity.openDictionaryManager() {
         // Launch our 4-tab Dictionary Manager (Active, Disabled, User, Custom)
         startActivity(Intent(this, DictionaryManagerActivity::class.java))
+}
+
+internal fun SettingsActivity.openInputTrace() {
+        startActivity(Intent(this, InputTraceActivity::class.java))
 }
 
 internal fun SettingsActivity.openTextShortcuts() {

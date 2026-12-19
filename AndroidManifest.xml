@@ -124,6 +124,9 @@
     <!-- Text Shortcuts (personal addition): its dialogs have text fields, so adjustResize like the screen above. -->
     <activity android:name="tribixbite.cleverkeys.TextShortcutsActivity" android:label="@string/text_shortcuts_title" android:theme="@style/settingsTheme" android:exported="false" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
+    <!-- Input Trace (personal addition, a debugging aid) -->
+    <activity android:name="tribixbite.cleverkeys.InputTraceActivity" android:label="@string/input_trace_title" android:theme="@style/settingsTheme" android:exported="false" tools:targetApi="24"/>
+
     <!-- FileProvider for sharing GIF files via content:// URIs (commitContent) -->
     <provider
         android:name="androidx.core.content.FileProvider"

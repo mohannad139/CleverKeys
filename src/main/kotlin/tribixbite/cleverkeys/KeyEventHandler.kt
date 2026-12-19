@@ -771,6 +771,17 @@ class KeyEventHandler(
         }
 
         conn.commitText(if (repairOwedSpace) " $textToCommit" else textToCommit, 1)
+        if (text.length == 1 && (SmartAutoSpace.isBracket(text[0]) || text[0] in SPACE_AFTER_MARKS ||
+                SmartAutoSpace.isClosingPunctuation(text[0]))
+        ) {
+            val around = runCatching { conn.getTextBeforeCursor(40, 0) }.getOrNull()
+            InputTrace.log(
+                "key ${InputTrace.esc(text)} U+%04X".format(text[0].code) +
+                    " committed=${InputTrace.esc(if (repairOwedSpace) " $textToCommit" else textToCommit)}" +
+                    " rtl=${SmartAutoSpace.isRtlContext(around)} reMark=$reMarkAutoSpaceAfterCommit" +
+                    " owedSpace=$repairOwedSpace textBefore=${InputTrace.esc(around)}"
+            )
+        }
         if (reMarkAutoSpaceAfterCommit) {
             // SAS-1: fixes the v1.2.7 clobber where the chain flag was set BEFORE the
             // unconditional clear above and thus never survived — mark AFTER commit.

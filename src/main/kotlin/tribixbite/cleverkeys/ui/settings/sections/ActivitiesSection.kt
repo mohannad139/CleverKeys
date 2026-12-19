@@ -33,6 +33,7 @@ import tribixbite.cleverkeys.ThemeSettingsActivity
 import tribixbite.cleverkeys.ui.settings.CollapsibleSettingsSection
 import tribixbite.cleverkeys.ui.settings.openDictionaryManager
 import tribixbite.cleverkeys.ui.settings.openExtraKeysConfig
+import tribixbite.cleverkeys.ui.settings.openInputTrace
 import tribixbite.cleverkeys.ui.settings.openTextShortcuts
 import tribixbite.cleverkeys.ui.settings.openLayoutManager
 import androidx.compose.foundation.layout.Box
@@ -195,6 +196,44 @@ internal fun SettingsActivity.ActivitiesSection() {
                             )
                             Text(
                                 text = stringResource(R.string.text_shortcuts_desc),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                // Input Trace Card (personal addition, a debugging aid)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clickable { openInputTrace() },
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "🔎", fontSize = 28.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.input_trace_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = stringResource(R.string.input_trace_desc),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
                             )

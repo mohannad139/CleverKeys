@@ -2358,6 +2358,13 @@ class SuggestionHandler(
                     clearRejectedCommitState()
                     return null
                 }
+                InputTrace.log(
+                    "tap pkg=${editorInfo?.packageName} type=0x${Integer.toHexString(editorInfo?.inputType ?: 0)} " +
+                        "mode=$trailingSpaceMode hasAfter=$hasSpaceAfter needsBefore=$needsSpaceBefore " +
+                        "insert=${InputTrace.esc(textToInsert)} " +
+                        "textBefore=${InputTrace.esc(runCatching { inputConnection.getTextBeforeCursor(8, 0) }.getOrNull())} " +
+                        "textAfter=${InputTrace.esc(runCatching { inputConnection.getTextAfterCursor(3, 0) }.getOrNull())}"
+                )
                 // Personal patch (not upstream): some editors drop the trailing space committed
                 // together with the word (Claude's message box: the word goes in, the space does
                 // not; WhatsApp takes both) and answer a reading straight after the commit with
@@ -3762,9 +3769,15 @@ class SuggestionHandler(
         trailingSpaceCheckHandler.removeCallbacksAndMessages(null)
         trailingSpaceCheckHandler.postDelayed({
             try {
-                if (contextTracker.getCurrentWord().isNotEmpty()) return@postDelayed
-                val before = ic.getTextBeforeCursor(word.length, 0)?.toString()
-                if (before != word) return@postDelayed
+                val typedSince = contextTracker.getCurrentWord()
+                val before = ic.getTextBeforeCursor(word.length + 1, 0)
+                InputTrace.log(
+                    "tap+150ms word=${InputTrace.esc(word)} typedSince=${InputTrace.esc(typedSince)} " +
+                        "textBefore=${InputTrace.esc(before)} " +
+                        "textAfter=${InputTrace.esc(ic.getTextAfterCursor(3, 0))}"
+                )
+                if (typedSince.isNotEmpty()) return@postDelayed
+                if (before?.toString()?.endsWith(word) != true) return@postDelayed
                 Log.w(TAG, "Trailing space missing after a committed suggestion; pressing space")
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))

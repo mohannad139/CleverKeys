@@ -3299,4 +3299,13 @@
     <!-- Space after punctuation (personal addition) -->
     <string name="input_auto_space_after_punctuation_title">Space After Punctuation</string>
     <string name="input_auto_space_after_punctuation_desc">Add a space after , ; ! ? ؟ ، ؛ typed after a word, and after any closing mark that replaced the automatic space</string>
+    <!-- Input Trace (personal addition, a debugging aid) -->
+    <string name="input_trace_title">Input Trace</string>
+    <string name="input_trace_desc">What the keyboard sent to the editor and what it answered (debugging)</string>
+    <string name="input_trace_intro">Reproduce the problem in the other app, come back here, tap Copy and paste the text where it can be read. The trace stays in memory only.</string>
+    <string name="input_trace_refresh">Refresh</string>
+    <string name="input_trace_copy">Copy</string>
+    <string name="input_trace_clear">Clear</string>
+    <string name="input_trace_copied">Trace copied</string>
+    <string name="input_trace_empty">Nothing recorded yet.</string>
 </resources>
