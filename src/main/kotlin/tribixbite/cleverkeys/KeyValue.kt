@@ -556,8 +556,20 @@ class KeyValue private constructor(
         fun makeStringKey(str: String, flags: Int): KeyValue =
             if (str.length == 1)
                 KeyValue(str, Kind.Char, str[0].code, flags)
+            else if (isSingleSupplementaryLetter(str))
+                // One letter/digit outside the BMP (e.g. the Mathematical Alphanumeric block:
+                // 𝕒 𝐱 𝔞 𝟙). Kind.Char holds a single UTF-16 unit, so it stays a String key,
+                // but its length is 2 only because of the surrogate pair: it is one glyph and
+                // must be drawn at the normal size, not as a multi-letter label.
+                KeyValue(str, Kind.String, 0, flags)
             else
                 KeyValue(str, Kind.String, 0, flags or FLAG_SMALLER_FONT)
+
+        /** [str] is exactly one code point beyond the BMP and that code point is a letter or digit. */
+        private fun isSingleSupplementaryLetter(str: String): Boolean {
+            if (str.length != 2 || str.codePointCount(0, 2) != 1) return false
+            return Character.isLetterOrDigit(str.codePointAt(0))
+        }
 
         @JvmStatic
         fun makeMacro(symbol: String, keys: Array<KeyValue>, flags: Int): KeyValue {
