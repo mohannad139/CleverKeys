@@ -148,6 +148,85 @@ class Emoji protected constructor(bytecode: String) {
             }
         }
 
+        /** Light-to-dark Fitzpatrick modifiers, for building picker rows in order. */
+        @JvmStatic
+        val SKIN_TONES: List<Int> = SKIN_TONE_MODIFIERS.toList()
+
+        @JvmStatic
+        fun toneChar(modifier: Int): String = String(Character.toChars(modifier))
+
+        /** The base glyph [e] collapses to (its grid-cell key), with modifiers stripped. */
+        @JvmStatic
+        fun strippedBase(e: Emoji): String = stripSkinTone(e.kv().getString())
+
+        private fun toneModifiersIn(s: String): List<Int> {
+            val mods = mutableListOf<Int>()
+            var i = 0
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                if (cp in SKIN_TONE_MODIFIERS) mods.add(cp)
+                i += Character.charCount(cp)
+            }
+            return mods
+        }
+
+        /**
+         * True for a "paired-tone" family: a two-person gesture (a handshake, two people
+         * holding hands, a couple) where each side's tone is chosen independently, instead
+         * of the ordinary case where one tone applies to the whole glyph. [pool] is
+         * [variantsFor]'s result for the cell in question. A single shared tone tops out
+         * at 5 toned variants (plus the default), so a bigger set that is *entirely*
+         * two-modifier sequences is the signature of this shape instead.
+         */
+        @JvmStatic
+        fun isPairedToneFamily(pool: List<Emoji>): Boolean {
+            val toned = pool.filter { hasSkinTone(it.kv().getString()) }
+            return toned.size > 6 && toned.all { toneModifiersIn(it.kv().getString()).size == 2 }
+        }
+
+        /** Every two-tone member of [pool], keyed by (side-A tone, side-B tone). */
+        @JvmStatic
+        fun pairedToneLookup(pool: List<Emoji>): Map<Pair<Int, Int>, Emoji> {
+            val map = HashMap<Pair<Int, Int>, Emoji>()
+            for (e in pool) {
+                val mods = toneModifiersIn(e.kv().getString())
+                if (mods.size == 2) map[Pair(mods[0], mods[1])] = e
+            }
+            return map
+        }
+
+        // The handshake pair (🫱 ZWJ 🫲) is the one family here whose two tone-bearing
+        // parts are split across two different base glyphs rather than one glyph used on
+        // both sides (as in "people holding hands", a couple, a kiss): its own data only
+        // ever lists the 20 *different*-tone combinations, because "no selection" and
+        // "both sides the same tone" are instead covered by a separate, single-glyph
+        // sibling (🤝) that takes one shared modifier the ordinary way.
+        private const val HANDSHAKE_PAIR_BASE = "🫱\u200d🫲"
+        private const val HANDSHAKE_CLASSIC = "🤝"
+
+        /**
+         * The tone-independent default for a paired-tone family's [base] — the plain
+         * member of [pool] if the family's own data has one, else the handshake's
+         * classic single-glyph sibling for that one special case, else null when neither
+         * applies (this dataset has no insertable default for a few families).
+         */
+        @JvmStatic
+        fun pairedToneDefault(base: String, pool: List<Emoji>): Emoji? =
+            pool.firstOrNull { it.kv().getString() == base }
+                ?: if (base == HANDSHAKE_PAIR_BASE) getEmojiByString(HANDSHAKE_CLASSIC) else null
+
+        /**
+         * The emoji for [base] when both sides share [tone] — an exact match in [pool]
+         * if the family's data includes same-tone pairs, else the handshake's classic
+         * sibling with that one tone applied, else null (no insertable result).
+         */
+        @JvmStatic
+        fun pairedToneSameTone(base: String, tone: Int, pool: List<Emoji>): Emoji? {
+            pairedToneLookup(pool)[Pair(tone, tone)]?.let { return it }
+            if (base == HANDSHAKE_PAIR_BASE) return getEmojiByString(HANDSHAKE_CLASSIC + toneChar(tone))
+            return null
+        }
+
         /**
          * #41: Search emojis by name.
          * Searches both the emoji names and keywords.

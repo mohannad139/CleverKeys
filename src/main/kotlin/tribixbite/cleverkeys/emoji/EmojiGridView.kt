@@ -64,6 +64,9 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     // currently shown (only populated for ordinary categories; empty for search/last-used,
     // which are never collapsed, so the picker never opens there).
     private val variantPickerManager: EmojiVariantPickerManager by lazy { EmojiVariantPickerManager(context) }
+    // Two-person gestures (handshake, holding hands, a couple) get the richer
+    // WhatsApp-style two-row picker instead of a single flat row of 20-25 variants.
+    private val pairedTonePickerManager: EmojiPairedTonePickerManager by lazy { EmojiPairedTonePickerManager(context) }
     private var emojiPool: List<Emoji> = emptyList()
 
     /**
@@ -450,7 +453,12 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             if (variants.size > 1) {
                 tooltipDismissHandler.removeCallbacksAndMessages(null)
                 tooltipManager.dismiss()
-                variantPickerManager.show(view, variants) { picked -> insertEmoji(picked) }
+                if (Emoji.isPairedToneFamily(variants)) {
+                    val base = Emoji.strippedBase(emoji)
+                    pairedTonePickerManager.show(view, base, variants) { picked -> insertEmoji(picked) }
+                } else {
+                    variantPickerManager.show(view, variants) { picked -> insertEmoji(picked) }
+                }
                 return true
             }
         }
