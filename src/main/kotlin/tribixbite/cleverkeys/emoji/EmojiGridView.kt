@@ -60,6 +60,11 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     // Uses PopupWindow for reliable display within IME context
     private val tooltipManager: EmojiTooltipManager by lazy { EmojiTooltipManager(context) }
     private val tooltipDismissHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    // Skin-tone long-press picker. `emojiPool` is the uncollapsed list backing the grid
+    // currently shown (only populated for ordinary categories; empty for search/last-used,
+    // which are never collapsed, so the picker never opens there).
+    private val variantPickerManager: EmojiVariantPickerManager by lazy { EmojiVariantPickerManager(context) }
+    private var emojiPool: List<Emoji> = emptyList()
 
     /**
      * Set the search manager reference.
@@ -146,6 +151,14 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             Emoji.getEmojisByGroup(group)
         }
         emojiArray = emojiArray.filter(::isRenderable)
+        // Last-used and search stay uncollapsed (history and matches should show exactly what
+        // they are); ordinary categories collapse skin-tone variants to one cell each.
+        if (group == GROUP_LAST_USE || group == GROUP_SEARCH) {
+            emojiPool = emptyList()
+        } else {
+            emojiPool = emojiArray
+            emojiArray = Emoji.collapseSkinTones(emojiArray)
+        }
         adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
         onGroupShown?.invoke(if (group == GROUP_SEARCH) null else group)
     }
@@ -264,8 +277,11 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         return order.getOrNull(if (toNext) index + 1 else index - 1)
     }
 
-    private fun emojisFor(group: Int): List<Emoji> =
-        (if (group == GROUP_LAST_USE) getLastEmojis() else Emoji.getEmojisByGroup(group)).filter(::isRenderable)
+    private fun emojisFor(group: Int): List<Emoji> {
+        val list = (if (group == GROUP_LAST_USE) getLastEmojis() else Emoji.getEmojisByGroup(group))
+            .filter(::isRenderable)
+        return if (group == GROUP_LAST_USE) list else Emoji.collapseSkinTones(list)
+    }
 
     private fun updateDrag(rawDx: Float) {
         if (rawDx == 0f) return // no direction yet
@@ -385,8 +401,12 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onItemClick(parent: AdapterView<*>?, v: View, pos: Int, id: Long) {
+        insertEmoji(emojiArray[pos])
+    }
+
+    /** Shared by a plain tap and a pick from the skin-tone variant popup. */
+    private fun insertEmoji(emoji: Emoji) {
         val config = Config.globalConfig()
-        val emoji = emojiArray[pos]
         val used = lastUsed[emoji]
         lastUsed[emoji] = (used ?: 0) + 1
 
@@ -421,6 +441,20 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         if (pos < 0 || pos >= emojiArray.size || view == null) return false
 
         val emoji = emojiArray[pos]
+
+        // Collapsed grid cells backed by more than one skin-tone variant open a picker
+        // instead of the name tooltip. `emojiPool` is only non-empty for ordinary
+        // categories (see setEmojiGroup), so search and last-used keep the old behaviour.
+        if (emojiPool.isNotEmpty()) {
+            val variants = Emoji.variantsFor(emoji, emojiPool)
+            if (variants.size > 1) {
+                tooltipDismissHandler.removeCallbacksAndMessages(null)
+                tooltipManager.dismiss()
+                variantPickerManager.show(view, variants) { picked -> insertEmoji(picked) }
+                return true
+            }
+        }
+
         val emojiStr = emoji.kv().getString()
         val name = Emoji.getEmojiName(emojiStr) ?: "unknown"
 

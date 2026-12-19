@@ -62,6 +62,84 @@ class Emoji protected constructor(bytecode: String) {
         @JvmStatic
         fun getEmojiByString(value: String): Emoji? = stringMap[value]
 
+        // Skin-tone grouping: Fitzpatrick modifiers U+1F3FB..U+1F3FF. Supplementary-plane
+        // code points, so iterate by code point rather than by UTF-16 char.
+        private val SKIN_TONE_MODIFIERS = 0x1F3FB..0x1F3FF
+
+        private fun stripSkinTone(s: String): String {
+            val sb = StringBuilder(s.length)
+            var i = 0
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                if (cp !in SKIN_TONE_MODIFIERS) sb.appendCodePoint(cp)
+                i += Character.charCount(cp)
+            }
+            return sb.toString()
+        }
+
+        private fun hasSkinTone(s: String): Boolean {
+            var i = 0
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                if (cp in SKIN_TONE_MODIFIERS) return true
+                i += Character.charCount(cp)
+            }
+            return false
+        }
+
+        /**
+         * Collapses a list down to one entry per base glyph, so e.g. the five skin-tone
+         * variants of a wave sit under a single grid cell instead of six separate ones.
+         * The unmodified (default, usually yellow) variant is preferred as the
+         * representative when present; first-seen order is otherwise preserved.
+         */
+        @JvmStatic
+        fun collapseSkinTones(list: List<Emoji>): List<Emoji> {
+            val repByBase = LinkedHashMap<String, Emoji>()
+            val repIsPlain = HashMap<String, Boolean>()
+            for (e in list) {
+                val s = e.kv().getString()
+                val base = stripSkinTone(s)
+                val plain = !hasSkinTone(s)
+                if (!repByBase.containsKey(base)) {
+                    repByBase[base] = e
+                    repIsPlain[base] = plain
+                } else if (plain && repIsPlain[base] != true) {
+                    repByBase[base] = e
+                    repIsPlain[base] = true
+                }
+            }
+            return repByBase.values.toList()
+        }
+
+        /**
+         * Every entry in [pool] sharing [representative]'s base glyph (itself included),
+         * ordered with the unmodified variant first, then light-to-dark. Used to populate
+         * the long-press skin-tone picker; returns a single-element list when there is
+         * nothing to pick between.
+         */
+        @JvmStatic
+        fun variantsFor(representative: Emoji, pool: List<Emoji>): List<Emoji> {
+            val base = stripSkinTone(representative.kv().getString())
+            val variants = pool.filter { stripSkinTone(it.kv().getString()) == base }
+            if (variants.size <= 1) return variants
+            return variants.sortedBy { e ->
+                val s = e.kv().getString()
+                if (!hasSkinTone(s)) {
+                    -1
+                } else {
+                    var i = 0
+                    var modifier = Int.MAX_VALUE
+                    while (i < s.length) {
+                        val cp = s.codePointAt(i)
+                        if (cp in SKIN_TONE_MODIFIERS) { modifier = cp; break }
+                        i += Character.charCount(cp)
+                    }
+                    modifier
+                }
+            }
+        }
+
         /**
          * #41: Search emojis by name.
          * Searches both the emoji names and keywords.
