@@ -3,11 +3,14 @@ package tribixbite.cleverkeys
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -16,18 +19,23 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -40,8 +48,10 @@ import tribixbite.cleverkeys.customization.KeyDefinitionParts
 import tribixbite.cleverkeys.customization.KeyDefinitionText
 import tribixbite.cleverkeys.customization.LayoutSubkeyXml
 import tribixbite.cleverkeys.customization.ShortSwipeMapping
+import tribixbite.cleverkeys.customization.SlotFields
 import tribixbite.cleverkeys.customization.XmlAttributeMapper
 import tribixbite.cleverkeys.customization.SwipeDirection
+import tribixbite.cleverkeys.customization.VariantListEditor
 
 /**
  * Personal addition (not upstream): a visual layout editor. Rows → keys → the entries of one key.
@@ -382,6 +392,24 @@ private sealed interface Slot {
     class Direction(val direction: SwipeDirection) : Slot
 }
 
+/** The key's nine slots in grid order, rows top to bottom: the eight directions around the center (null). */
+private val GRID_SLOTS: List<SwipeDirection?> = listOf(
+    SwipeDirection.NW, SwipeDirection.N, SwipeDirection.NE,
+    SwipeDirection.W, null, SwipeDirection.E,
+    SwipeDirection.SW, SwipeDirection.S, SwipeDirection.SE,
+)
+private const val CENTER_CELL = 4
+
+/** The option flags shown under the value fields, in this order (all are in KeyDefinitionText.KNOWN_FLAGS). */
+private val SHOWN_FLAGS = listOf("force_repeat", "force_popover", "dim", "small", "hidden")
+
+private fun isCommandName(text: String): Boolean = KeyValue.getSpecialKeyByName(text) != null
+
+/**
+ * One key, laid out like the keyboard draws it: a 3×3 grid of its slots (the tap value in the middle,
+ * the eight swipe directions around it). Tap a cell to pick it; its value, label and options are
+ * edited beside the grid, and the long-press variants are a row of chips underneath.
+ */
 @Composable
 private fun KeyDetail(
     xml: String,
@@ -393,9 +421,16 @@ private fun KeyDetail(
     val attrs = remember(xml, row, key) {
         runCatching { LayoutSubkeyXml.keyAttributes(xml, row, key) }.getOrDefault(emptyMap())
     }
+    var selected by rememberSaveable(row, key) { mutableStateOf(CENTER_CELL) }
+    var selectedVariant by remember(row, key) { mutableStateOf(-1) }
+    // A slot being edited as full definition text, or the width / variants dialogs.
     var editing by remember { mutableStateOf<Slot?>(null) }
+    var addingVariant by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
     val badNumber = stringResource(R.string.layout_visual_bad_number)
     val directions = remember { SwipeDirection.values().toList() }
+
+    fun slotAt(index: Int): Slot = GRID_SLOTS[index]?.let { Slot.Direction(it) } ?: Slot.Center
 
     fun currentValue(slot: Slot): String? = when (slot) {
         Slot.Center -> attrs["c"] ?: attrs["key0"]
@@ -405,7 +440,7 @@ private fun KeyDetail(
             attrs[LayoutSubkeyXml.shortAttribute(slot.direction)] ?: attrs[LayoutSubkeyXml.numberedAttribute(slot.direction)]
     }
 
-    fun applyEdit(slot: Slot, value: String?) {
+    fun commit(slot: Slot, value: String?) {
         val out = try {
             when (slot) {
                 Slot.Center -> LayoutSubkeyXml.setMain(xml, row, key, value)
@@ -417,72 +452,276 @@ private fun KeyDetail(
             null
         }
         if (out != null) onXmlChange(out)
-        editing = null
     }
 
-    BackHeader(
-        stringResource(R.string.layout_visual_row_title, row + 1) + " › " +
-            stringResource(R.string.layout_visual_key_title, key + 1),
-        onBack,
-    )
-    LazyColumn(modifier = Modifier.fillMaxWidth()) {
-        item {
-            SlotRow(stringResource(R.string.layout_visual_slot_center), currentValue(Slot.Center)) { editing = Slot.Center }
+    fun fieldsOf(slot: Slot) = SlotFields(currentValue(slot), ::isCommandName)
+
+    val slot = slotAt(selected)
+    val fields = fieldsOf(slot)
+    // The text boxes keep what is typed; they start over when another cell is picked or the stored text changes.
+    var valueText by remember(selected, fields.raw) { mutableStateOf(fields.value) }
+    var labelText by remember(selected, fields.raw) { mutableStateOf(fields.label) }
+    val variantRows = VariantListEditor.parse(currentValue(Slot.Variants))
+    val variantItems = VariantListEditor.flatten(variantRows)
+
+    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SquareButton(onClick = onBack) {
+                Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.layout_visual_done))
+            }
+            SquareButton(onClick = { commit(slot, null) }) {
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.layout_visual_reset_slot))
+            }
+            SquareButton(onClick = { showHelp = true }) {
+                Text("?", style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(R.string.layout_visual_row_title, row + 1) + " › " +
+                    stringResource(R.string.layout_visual_key_title, key + 1),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
-        items(directions) { d ->
-            val slot = Slot.Direction(d)
-            SlotRow(stringResource(d.displayNameRes), currentValue(slot)) { editing = slot }
-        }
-        item {
-            SlotRow(stringResource(R.string.layout_visual_slot_width), currentValue(Slot.Width)) { editing = Slot.Width }
-        }
-        item {
-            // The long-press grid popup: its own attribute, independent of the eight directions.
-            SlotRow(stringResource(R.string.layout_visual_slot_variants), currentValue(Slot.Variants), describe = false) {
-                editing = Slot.Variants
+
+        // Variants (the long-press grid popup): a row of chips, delete and add.
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.layout_visual_variants_arrow),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // Holding the label opens the full multi-row text editor.
+                modifier = Modifier.clickable { editing = Slot.Variants }.padding(vertical = 12.dp),
+            )
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                variantItems.forEachIndexed { i, item ->
+                    CellBox(
+                        text = item,
+                        selected = i == selectedVariant,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 4.dp),
+                    ) { selectedVariant = if (selectedVariant == i) -1 else i }
+                }
+            }
+            SquareButton(
+                enabled = selectedVariant in variantItems.indices,
+                onClick = {
+                    commit(Slot.Variants, VariantListEditor.format(VariantListEditor.removeAt(variantRows, selectedVariant)))
+                    selectedVariant = -1
+                },
+            ) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_variant_delete)) }
+            SquareButton(onClick = { addingVariant = true }) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.layout_visual_variant_add))
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val valueProblem = fields.withValue(valueText)?.let { keyDefinitionProblem(it) }
+                OutlinedTextField(
+                    value = valueText,
+                    onValueChange = { typed ->
+                        valueText = typed
+                        val candidate = fields.withValue(typed)
+                        if (candidate == null || keyDefinitionProblem(candidate) == null) commit(slot, candidate)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = valueProblem != null,
+                    label = { Text(stringResource(R.string.layout_visual_key_value)) },
+                    supportingText = if (valueProblem != null) { { Text(valueProblem, maxLines = 2) } } else null,
+                )
+                OutlinedTextField(
+                    value = labelText,
+                    onValueChange = { typed ->
+                        labelText = typed
+                        val candidate = fields.withLabel(typed)
+                        if (candidate == null || keyDefinitionProblem(candidate) == null) commit(slot, candidate)
+                    },
+                    enabled = fields.canEditLabel,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.layout_visual_key_label)) },
+                )
+                FlagRow(
+                    label = stringResource(R.string.layout_visual_kind_display),
+                    checked = fields.displayOnly,
+                    enabled = fields.canToggleDisplayOnly,
+                ) { commit(slot, fields.withDisplayOnly(it)) }
+                SHOWN_FLAGS.forEach { flag ->
+                    FlagRow(
+                        label = stringResource(flagLabelRes(flag)),
+                        checked = flag in fields.flags,
+                        enabled = fields.canEditFlags,
+                    ) { commit(slot, fields.withFlag(flag, it)) }
+                }
+                TextButton(onClick = { editing = slot }) {
+                    Icon(Icons.Filled.Edit, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.layout_visual_edit_as_text))
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (r in 0 until 3) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (c in 0 until 3) {
+                            val index = r * 3 + c
+                            val cell = fieldsOf(slotAt(index))
+                            CellBox(
+                                text = cell.label.ifEmpty { cell.value },
+                                selected = index == selected,
+                                modifier = Modifier.size(60.dp),
+                            ) { selected = index }
+                        }
+                    }
+                }
+            }
+        }
+
+        SlotRow(stringResource(R.string.layout_visual_slot_width), currentValue(Slot.Width)) { editing = Slot.Width }
         val handled = setOf("c", "key0", "width", "variants") +
             directions.flatMap { listOf(LayoutSubkeyXml.shortAttribute(it), LayoutSubkeyXml.numberedAttribute(it)) }
         val others = attrs.filterKeys { it !in handled }
         if (others.isNotEmpty()) {
-            item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(
-                        stringResource(R.string.layout_visual_other_attrs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    others.forEach { (name, value) ->
-                        Text("$name = $value", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    stringResource(R.string.layout_visual_other_attrs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                others.forEach { (name, value) ->
+                    Text("$name = $value", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
             }
         }
     }
 
-    editing?.let { slot ->
-        if (slot == Slot.Variants) {
+    editing?.let { target ->
+        if (target == Slot.Variants) {
             VariantsEditDialog(
-                initial = currentValue(slot),
+                initial = currentValue(target),
                 onDismiss = { editing = null },
-                onSave = { applyEdit(slot, it) },
+                onSave = { commit(target, it); editing = null; selectedVariant = -1 },
             )
             return@let
         }
         ValueEditDialog(
-            title = slotLabel(slot),
-            initial = currentValue(slot) ?: "",
+            title = slotLabel(target),
+            initial = currentValue(target) ?: "",
             problemOf = { text ->
-                if (slot == Slot.Width) {
+                if (target == Slot.Width) {
                     if ((text.toFloatOrNull() ?: 0f) > 0f) null else badNumber
                 } else {
                     keyDefinitionProblem(text)
                 }
             },
-            describe = slot !is Slot.Width,
+            describe = target !is Slot.Width,
             onDismiss = { editing = null },
-            onSave = { applyEdit(slot, it) },
+            onSave = { commit(target, it); editing = null },
+        )
+    }
+
+    if (addingVariant) {
+        var item by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { addingVariant = false },
+            title = { Text(stringResource(R.string.layout_visual_new_variant_title)) },
+            text = {
+                OutlinedTextField(
+                    value = item,
+                    onValueChange = { item = it },
+                    singleLine = true,
+                    isError = item.isNotEmpty() && !VariantListEditor.isValidItem(item),
+                    label = { Text(stringResource(R.string.layout_visual_variants_label)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = VariantListEditor.isValidItem(item),
+                    onClick = {
+                        commit(Slot.Variants, VariantListEditor.format(VariantListEditor.add(variantRows, item)))
+                        addingVariant = false
+                    },
+                ) { Text(stringResource(R.string.common_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { addingVariant = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    if (showHelp) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text(stringResource(R.string.layout_visual_help)) },
+            text = { Text(stringResource(R.string.layout_visual_help_text)) },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }) { Text(stringResource(R.string.layout_visual_done)) }
+            },
+        )
+    }
+}
+
+/** A rounded square button for the editor's icon actions. */
+@Composable
+private fun SquareButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.4f))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** A grid cell or variant chip: rounded, with an outline while it is the selected one. */
+@Composable
+private fun CellBox(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(2.dp),
+        )
+    }
+}
+
+@Composable
+private fun FlagRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         )
     }
 }

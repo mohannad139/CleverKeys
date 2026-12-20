@@ -3271,6 +3271,17 @@
     <string name="layout_visual_slot_variants">Variants (hold popup)</string>
     <string name="layout_visual_variants_label">Variants</string>
     <string name="layout_visual_variants_hint">One row per line, items separated by commas</string>
+    <string name="layout_visual_key_value">Key value</string>
+    <string name="layout_visual_key_label">Key label</string>
+    <string name="layout_visual_variants_arrow">Variants →</string>
+    <string name="layout_visual_done">Done</string>
+    <string name="layout_visual_reset_slot">Clear this cell</string>
+    <string name="layout_visual_help">Help</string>
+    <string name="layout_visual_help_text">Tap a cell to pick it: the middle one is the key itself and the eight around it are its swipe directions. Then edit its value, label and options beside the grid. Variants are the extra characters shown when the key is held; tap one to select it, then delete it or add a new one. Hold the word Variants for the full text editor.</string>
+    <string name="layout_visual_variant_add">Add variant</string>
+    <string name="layout_visual_variant_delete">Delete variant</string>
+    <string name="layout_visual_new_variant_title">New variant</string>
+    <string name="layout_visual_edit_as_text">Edit as text…</string>
     <!-- Text Shortcuts (personal addition): abbreviation -> full text in the suggestion bar -->
     <string name="text_shortcuts_title">Text Shortcuts</string>
     <string name="text_shortcuts_desc">Type an abbreviation, get the full text as a suggestion</string>
