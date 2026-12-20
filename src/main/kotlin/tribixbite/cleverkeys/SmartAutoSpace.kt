@@ -84,6 +84,17 @@ object SmartAutoSpace {
     // says little about the role it plays. In right-to-left text the role is therefore read from
     // the text instead: a bracket closes a group when one of its family is still open.
 
+    /** The other bracket of [c]'s pair (`(` ↔ `)`, `[` ↔ `]`, `{` ↔ `}`); other characters as they are. */
+    fun mirrorBracket(c: Char): Char = when (c) {
+        '(' -> ')'
+        ')' -> '('
+        '[' -> ']'
+        ']' -> '['
+        '{' -> '}'
+        '}' -> '{'
+        else -> c
+    }
+
     fun isBracket(c: Char): Boolean = c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}'
 
     /**

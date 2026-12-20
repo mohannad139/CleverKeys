@@ -3308,4 +3308,7 @@
     <string name="input_trace_clear">Clear</string>
     <string name="input_trace_copied">Trace copied</string>
     <string name="input_trace_empty">Nothing recorded yet.</string>
+    <!-- Brackets in right-to-left text (personal addition) -->
+    <string name="input_mirror_rtl_brackets_title">Mirror Brackets in RTL Text</string>
+    <string name="input_mirror_rtl_brackets_desc">In right-to-left text, flip a typed ( or ) for editors that do not flip it themselves (WhatsApp does), so a bracket typed as it looks comes out right everywhere</string>
 </resources>

@@ -460,6 +460,7 @@ class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPreferen
     internal var switchInputImmediate by mutableStateOf(Defaults.SWITCH_INPUT_IMMEDIATE)
     internal var smartPunctuationEnabled by mutableStateOf(Defaults.SMART_PUNCTUATION) // Attach punctuation to end of last word
     internal var autoSpaceAfterPunctuation by mutableStateOf(Defaults.AUTO_SPACE_AFTER_PUNCTUATION) // personal: space after , ; ! ? ؟ ، ؛
+    internal var mirrorRtlBrackets by mutableStateOf(Defaults.MIRROR_RTL_BRACKETS) // personal: flip typed brackets in RTL text where the editor does not
     internal var spaceBeforeOpeningPunctuation by mutableStateOf(Defaults.SPACE_BEFORE_OPENING_PUNCTUATION) // Space before ( " ' $ @
     // #139: Enter inserts a newline in multi-line fields instead of the editor action.
     internal var enterAlwaysNewline by mutableStateOf(Defaults.ENTER_ALWAYS_NEWLINE)

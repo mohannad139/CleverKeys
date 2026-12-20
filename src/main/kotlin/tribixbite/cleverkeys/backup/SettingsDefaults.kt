@@ -116,6 +116,7 @@ internal val SETTINGS_DEFAULTS: Map<String, PrefValue> = mapOf(
     "enter_always_newline" to PrefValue.Bool(Defaults.ENTER_ALWAYS_NEWLINE),
     "smart_punctuation" to PrefValue.Bool(Defaults.SMART_PUNCTUATION),
     "auto_space_after_punctuation" to PrefValue.Bool(Defaults.AUTO_SPACE_AFTER_PUNCTUATION),
+    "mirror_rtl_brackets" to PrefValue.Bool(Defaults.MIRROR_RTL_BRACKETS),
     "space_before_opening_punctuation" to PrefValue.Bool(Defaults.SPACE_BEFORE_OPENING_PUNCTUATION),
     "tap_duration_threshold" to PrefValue.IntV(Defaults.TAP_DURATION_THRESHOLD),
 

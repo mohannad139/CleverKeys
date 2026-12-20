@@ -351,6 +351,18 @@ internal fun SettingsActivity.InputBehaviorSection() {
                     }
                 )
 
+                // Personal addition: brackets in right-to-left text.
+                SettingsSwitch(
+                    title = stringResource(R.string.input_mirror_rtl_brackets_title),
+                    description = stringResource(R.string.input_mirror_rtl_brackets_desc),
+                    checked = mirrorRtlBrackets,
+                    onCheckedChange = {
+                        mirrorRtlBrackets = it
+                        saveSetting("mirror_rtl_brackets", it)
+                        Config.globalConfig().mirror_rtl_brackets = it
+                    }
+                )
+
                 SettingsSwitch(
                     title = stringResource(R.string.input_space_before_opening_punctuation_title),
                     description = stringResource(R.string.input_space_before_opening_punctuation_desc),

@@ -772,7 +772,37 @@ class KeyEventHandler(
             )
         }
 
+        // Personal addition (Settings → Mirror Brackets in RTL Text): in right-to-left text some
+        // editors (WhatsApp) flip a typed bracket by its place, so a key that types the bracket
+        // as it LOOKS comes out right there, while others (browsers) keep it as typed and show
+        // it reversed. Which kind the editor is, is learned from the first bracket typed in it
+        // (what it kept against what was committed) and remembered per app until the process ends.
+        val bracketPackage = recv.getCurrentEditorInfo()?.packageName
+        var learnBracketIn: String? = null
+        if (config.mirror_rtl_brackets && bracketPackage != null && text.length == 1 &&
+            SmartAutoSpace.isBracket(text[0]) && textToCommit == text.toString() &&
+            SmartAutoSpace.isRtlContext(conn.getTextBeforeCursor(40, 0))
+        ) {
+            when (editorMirrorsBrackets[bracketPackage]) {
+                false -> textToCommit = SmartAutoSpace.mirrorBracket(text[0]).toString()
+                null -> learnBracketIn = bracketPackage
+                else -> Unit
+            }
+        }
         conn.commitText(if (repairOwedSpace) " $textToCommit" else textToCommit, 1)
+        if (learnBracketIn != null) {
+            val typed = text[0]
+            val mirrored = SmartAutoSpace.mirrorBracket(typed)
+            val kept = conn.getTextBeforeCursor(1, 0)?.lastOrNull()
+            if (kept == mirrored) {
+                editorMirrorsBrackets[learnBracketIn] = true
+            } else if (kept == typed) {
+                editorMirrorsBrackets[learnBracketIn] = false
+                // This one is already in as typed: put the flipped one in its place.
+                conn.deleteSurroundingText(1, 0)
+                conn.commitText(mirrored.toString(), 1)
+            }
+        }
         if (text.length == 1 && (SmartAutoSpace.isBracket(text[0]) || text[0] in SPACE_AFTER_MARKS ||
                 SmartAutoSpace.isClosingPunctuation(text[0]))
         ) {
@@ -781,7 +811,7 @@ class KeyEventHandler(
                 "key ${InputTrace.esc(text)} U+%04X".format(text[0].code) +
                     " committed=${InputTrace.esc(if (repairOwedSpace) " $textToCommit" else textToCommit)}" +
                     " rtl=${SmartAutoSpace.isRtlContext(around)} reMark=$reMarkAutoSpaceAfterCommit" +
-                    " owedSpace=$repairOwedSpace textBefore=${InputTrace.esc(around)}"
+                    " owedSpace=$repairOwedSpace editorMirrors=${editorMirrorsBrackets[bracketPackage]} textBefore=${InputTrace.esc(around)}"
             )
         }
         if (reMarkAutoSpaceAfterCommit) {
@@ -2257,6 +2287,9 @@ class KeyEventHandler(
 
     companion object {
         /** Marks that bring a space after them when typed straight after a word (see sendText). */
+        /** Per editor app: does it flip a typed bracket in right-to-left text by itself? (memory only) */
+        private val editorMirrorsBrackets = HashMap<String, Boolean>()
+
         private val SPACE_AFTER_MARKS = setOf(',', ';', '!', '?', '\u061F', '\u060C', '\u061B')
 
         private const val TAG = "KeyEventHandler"

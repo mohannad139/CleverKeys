@@ -429,6 +429,7 @@ internal fun SettingsActivity.loadCurrentSettings() {
         enterAlwaysNewline = prefs.getSafeBoolean("enter_always_newline", Defaults.ENTER_ALWAYS_NEWLINE)
         smartPunctuationEnabled = prefs.getSafeBoolean("smart_punctuation", Defaults.SMART_PUNCTUATION)
         autoSpaceAfterPunctuation = prefs.getSafeBoolean("auto_space_after_punctuation", Defaults.AUTO_SPACE_AFTER_PUNCTUATION)
+        mirrorRtlBrackets = prefs.getSafeBoolean("mirror_rtl_brackets", Defaults.MIRROR_RTL_BRACKETS)
         spaceBeforeOpeningPunctuation = prefs.getSafeBoolean(
             "space_before_opening_punctuation", Defaults.SPACE_BEFORE_OPENING_PUNCTUATION,
         )
