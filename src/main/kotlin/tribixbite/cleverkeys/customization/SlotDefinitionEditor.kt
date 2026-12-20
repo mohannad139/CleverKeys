@@ -95,31 +95,49 @@ class SlotFields(val raw: String?, private val isCommandName: (String) -> Boolea
 }
 
 /**
- * A key's `variants` attribute (`a,b;c,d`: `;` separates the rows of the long-press grid, `,` the
- * items of a row) as lists, for the chip row of the visual editor.
+ * A key's `variants` attribute as lists, for the editor's row of variant buttons. The grammar is the
+ * one KeyboardData reads: `;` separates the rows of the long-press grid and `|` the items of a row
+ * (`a|b;c|d`). `|` rather than `,` so an item can itself be a macro (`x,y`) or carry flags
+ * (`:str flags='small,hidden':'x'`) without its own commas being taken for cell boundaries.
+ * Each item is a key definition in its own right, so it can be edited with [SlotFields].
  */
 object VariantListEditor {
     /** The rows of [raw]; blank rows and items are dropped. */
     fun parse(raw: String?): List<List<String>> =
         raw.orEmpty().split(';')
-            .map { row -> row.split(',').map { it.trim() }.filter { it.isNotEmpty() } }
+            .map { row -> row.split('|').map { it.trim() }.filter { it.isNotEmpty() } }
             .filter { it.isNotEmpty() }
 
     /** The attribute text for [rows], or null when there is nothing left (the attribute is removed). */
     fun format(rows: List<List<String>>): String? =
         rows.filter { it.isNotEmpty() }
-            .joinToString(";") { it.joinToString(",") }
+            .joinToString(";") { it.joinToString("|") }
             .ifEmpty { null }
 
-    /** Every item in reading order, one chip each. */
+    /** Every item in reading order, one button each. */
     fun flatten(rows: List<List<String>>): List<String> = rows.flatten()
 
-    /** [item] is stored in a `,`/`;` separated text, so it cannot contain either. */
-    fun isValidItem(item: String): Boolean = item.isNotEmpty() && item.none { it == ',' || it == ';' }
+    /** [item] is stored in a `|`/`;` separated text, so it cannot contain either. */
+    fun isValidItem(item: String): Boolean = item.isNotEmpty() && item.none { it == '|' || it == ';' }
 
     /** [item] appended to the last row (a new row when there is none). */
     fun add(rows: List<List<String>>, item: String): List<List<String>> =
         if (rows.isEmpty()) listOf(listOf(item)) else rows.dropLast(1) + listOf(rows.last() + item)
+
+    /** The rows with the item at [flatIndex] of [flatten] replaced by [item], in the same cell. */
+    fun replaceAt(rows: List<List<String>>, flatIndex: Int, item: String): List<List<String>> {
+        var remaining = flatIndex
+        return rows.map { row ->
+            if (remaining in row.indices) {
+                val at = remaining
+                remaining = -1
+                row.mapIndexed { i, old -> if (i == at) item else old }
+            } else {
+                if (remaining >= 0) remaining -= row.size
+                row
+            }
+        }
+    }
 
     /** The rows without the item at [flatIndex] of [flatten]; a row left empty disappears. */
     fun removeAt(rows: List<List<String>>, flatIndex: Int): List<List<String>> {

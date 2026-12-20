@@ -116,32 +116,61 @@ class SlotDefinitionEditorTest {
     }
 
     @Test
-    fun variantsParseFormatAndKeepTheirRows() {
-        val rows = VariantListEditor.parse("a,b;c")
+    fun variantsUseThePipeThatTheKeyboardParserReads() {
+        val rows = VariantListEditor.parse("a|b;c")
         assertThat(rows).containsExactly(listOf("a", "b"), listOf("c")).inOrder()
         assertThat(VariantListEditor.flatten(rows)).containsExactly("a", "b", "c").inOrder()
-        assertThat(VariantListEditor.format(rows)).isEqualTo("a,b;c")
+        assertThat(VariantListEditor.format(rows)).isEqualTo("a|b;c")
+    }
+
+    @Test
+    fun aVariantMayBeAMacroOrCarryFlagsBecauseCommasAreNotSeparators() {
+        val raw = "x,y|:str flags='small,hidden':'z'"
+        val rows = VariantListEditor.parse(raw)
+        assertThat(VariantListEditor.flatten(rows)).containsExactly("x,y", ":str flags='small,hidden':'z'").inOrder()
+        assertThat(VariantListEditor.format(rows)).isEqualTo(raw)
     }
 
     @Test
     fun variantsIgnoreBlankRowsAndItems() {
         assertThat(VariantListEditor.parse(null)).isEmpty()
-        assertThat(VariantListEditor.parse(" ; ,a, ;; ")).containsExactly(listOf("a"))
+        assertThat(VariantListEditor.parse(" ; |a| ;; ")).containsExactly(listOf("a"))
         assertThat(VariantListEditor.format(emptyList())).isNull()
     }
 
     @Test
     fun addingAVariantGoesOnTheLastRow() {
-        val rows = VariantListEditor.parse("a,b;c")
-        assertThat(VariantListEditor.format(VariantListEditor.add(rows, "d"))).isEqualTo("a,b;c,d")
+        val rows = VariantListEditor.parse("a|b;c")
+        assertThat(VariantListEditor.format(VariantListEditor.add(rows, "d"))).isEqualTo("a|b;c|d")
         assertThat(VariantListEditor.format(VariantListEditor.add(emptyList(), "x"))).isEqualTo("x")
     }
 
     @Test
-    fun removingAVariantByItsChipIndexDropsAnEmptiedRow() {
-        val rows = VariantListEditor.parse("a,b;c")
+    fun replacingAVariantKeepsItsCell() {
+        val rows = VariantListEditor.parse("a|b;c")
+        assertThat(VariantListEditor.format(VariantListEditor.replaceAt(rows, 0, "A"))).isEqualTo("A|b;c")
+        assertThat(VariantListEditor.format(VariantListEditor.replaceAt(rows, 1, "B"))).isEqualTo("a|B;c")
+        assertThat(VariantListEditor.format(VariantListEditor.replaceAt(rows, 2, "C"))).isEqualTo("a|b;C")
+        assertThat(VariantListEditor.format(VariantListEditor.replaceAt(rows, 9, "Z"))).isEqualTo("a|b;c")
+    }
+
+    @Test
+    fun aVariantIsEditedLikeAnyOtherKeyDefinition() {
+        val rows = VariantListEditor.parse("a|b")
+        val labeled = fields(VariantListEditor.flatten(rows)[1]).withLabel("B")!!
+        val out = VariantListEditor.format(VariantListEditor.replaceAt(rows, 1, labeled))!!
+        val items = VariantListEditor.flatten(VariantListEditor.parse(out))
+        assertThat(items).hasSize(2)
+        assertThat(items[0]).isEqualTo("a")
+        assertThat(fields(items[1]).label).isEqualTo("B")
+        assertThat(fields(items[1]).value).isEqualTo("b")
+    }
+
+    @Test
+    fun removingAVariantByItsIndexDropsAnEmptiedRow() {
+        val rows = VariantListEditor.parse("a|b;c")
         assertThat(VariantListEditor.format(VariantListEditor.removeAt(rows, 1))).isEqualTo("a;c")
-        assertThat(VariantListEditor.format(VariantListEditor.removeAt(rows, 2))).isEqualTo("a,b")
+        assertThat(VariantListEditor.format(VariantListEditor.removeAt(rows, 2))).isEqualTo("a|b")
         assertThat(VariantListEditor.format(VariantListEditor.removeAt(rows, 0))).isEqualTo("b;c")
         assertThat(VariantListEditor.format(VariantListEditor.removeAt(VariantListEditor.parse("x"), 0))).isNull()
     }
@@ -149,8 +178,9 @@ class SlotDefinitionEditorTest {
     @Test
     fun variantItemsCannotContainTheSeparators() {
         assertThat(VariantListEditor.isValidItem("a")).isTrue()
+        assertThat(VariantListEditor.isValidItem("a,b")).isTrue()
         assertThat(VariantListEditor.isValidItem("")).isFalse()
-        assertThat(VariantListEditor.isValidItem("a,b")).isFalse()
+        assertThat(VariantListEditor.isValidItem("a|b")).isFalse()
         assertThat(VariantListEditor.isValidItem("a;b")).isFalse()
     }
 }

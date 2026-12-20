@@ -3,8 +3,11 @@ package tribixbite.cleverkeys
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
+import tribixbite.cleverkeys.a11y.KeyboardGeometry
 import tribixbite.cleverkeys.customization.LayoutSubkeyXml
 
 /**
@@ -30,12 +35,15 @@ import tribixbite.cleverkeys.customization.LayoutSubkeyXml
  * - [Board]: the whole keyboard, as the real keyboard shows the layout (bottom row, number row and
  *   extra keys added, like `LayoutModifier.modify_layout`);
  * - [Row]: one row of the layout on its own;
- * - [Key]: one key on its own, large, with all its sublabels.
+ * - [Key]: one key on its own, large, with all its sublabels;
+ * - [Editable]: the layout exactly as the XML defines it, with none of the rows or keys the real
+ *   keyboard adds, so every key drawn is a key of the XML (what [EditableLayoutPreview] needs).
  */
 sealed interface PreviewTarget {
     object Board : PreviewTarget
     data class Row(val row: Int) : PreviewTarget
     data class Key(val row: Int, val key: Int) : PreviewTarget
+    object Editable : PreviewTarget
 }
 
 /**
@@ -73,6 +81,44 @@ fun LayoutPreview(xml: String, target: PreviewTarget, maxHeight: Dp, modifier: M
     }
 }
 
+/**
+ * The whole keyboard of [xml] as the editor's key picker: tapping a key reports its (row, key) in the
+ * XML through [onKeyTapped], and the [selected] key is outlined. Unlike [LayoutPreview] it shows the
+ * layout as written (see [PreviewTarget.Editable]), so what is drawn and what the XML holds agree.
+ */
+@Composable
+fun EditableLayoutPreview(
+    xml: String,
+    selected: Pair<Int, Int>?,
+    onKeyTapped: (row: Int, key: Int) -> Unit,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val built = remember(xml) { runCatching { buildPreviewSpec(context, xml, PreviewTarget.Editable) } }
+    val spec = built.getOrNull()
+    if (spec != null) {
+        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            AndroidView(
+                factory = { ctx -> LayoutPreviewView(ctx) },
+                update = { view ->
+                    view.onKeyTapped = onKeyTapped
+                    view.selectedKey = selected
+                    view.show(spec.keyboard, spec.crop, spec.maxScale)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            )
+        }
+    } else {
+        Text(
+            text = stringResource(R.string.layout_visual_preview_error, built.exceptionOrNull()?.message ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
 private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarget): PreviewSpec =
     when (target) {
         PreviewTarget.Board -> {
@@ -84,6 +130,10 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
                 layout
             }
             PreviewSpec(shown, null, 1f)
+        }
+        PreviewTarget.Editable -> {
+            LayoutPreviewView.ensureRendererData(context)
+            PreviewSpec(KeyboardData.load_string_exn(xml), null, 1f)
         }
         is PreviewTarget.Row ->
             PreviewSpec(KeyboardData.load_string_exn(LayoutSubkeyXml.rowPreviewXml(xml, target.row)), null, 1f)
@@ -109,7 +159,9 @@ private const val KEY_PREVIEW_MAX_SCALE = 3f
  * Read-only, scaled view of the REAL keyboard renderer showing one [KeyboardData] — the same
  * technique as the theme editor's `ThemeKeyboardPreviewView`: a [Keyboard2View] in preview mode,
  * measured at the device's real keyboard width (so key geometry, label sizes and the theme match the
- * keyboard) and uniformly scaled down to fit. All touches are swallowed: nothing can type.
+ * keyboard) and uniformly scaled down to fit. All touches are swallowed: nothing can type. With
+ * [onKeyTapped] set, a tap is reported as the (row, key) it landed on instead, and [selectedKey] is
+ * outlined; that is still only a pick, never a keystroke.
  */
 @SuppressLint("ViewConstructor")
 class LayoutPreviewView(context: Context) : ViewGroup(context) {
@@ -123,6 +175,27 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
     // Where the kept part starts inside the natural-size keyboard (px); 0 unless a lone key is cropped.
     private var cropLeft = 0f
     private var cropTop = 0f
+
+    /** Called with the (row, key) indices into the shown layout when a key is tapped; null = read-only. */
+    var onKeyTapped: ((Int, Int) -> Unit)? = null
+
+    /** The key to outline, as (row, key) in the shown layout; null outlines nothing. */
+    var selectedKey: Pair<Int, Int>? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0xFF90CAF9.toInt()
+        strokeWidth = 3f * resources.displayMetrics.density
+    }
 
     init {
         ensureRendererData(context)
@@ -158,13 +231,76 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         canvas.save()
         canvas.clipRect(0, 0, width, height)
         super.dispatchDraw(canvas)
+        selectedBounds()?.let { b ->
+            val half = outlinePaint.strokeWidth / 2f
+            val radius = 6f * resources.displayMetrics.density
+            canvas.drawRoundRect(
+                b.left + half, b.top + half, b.right - half, b.bottom - half, radius, radius, outlinePaint,
+            )
+        }
         canvas.restore()
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean = false
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val callback = onKeyTapped ?: return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+            }
+            MotionEvent.ACTION_UP -> {
+                if (abs(event.x - downX) <= touchSlop && abs(event.y - downY) <= touchSlop) {
+                    keyIndicesAt(event.x, event.y)?.let { (row, key) -> callback(row, key) }
+                }
+            }
+        }
+        return true
+    }
+
+    /** The (row, key) of the key under [x],[y] (this view's pixels), found with the keyboard's own hit-test. */
+    private fun keyIndicesAt(x: Float, y: Float): Pair<Int, Int>? {
+        val keyboard = keyboardView.getKeyboard() ?: return null
+        val params = keyboardView.geometryParams() ?: return null
+        if (scale <= 0f) return null
+        // The keyboard is drawn scaled about its top-left corner and laid out at (left, top).
+        val key = KeyboardGeometry.keyAt(
+            keyboard, params, (x - keyboardView.left) / scale, (y - keyboardView.top) / scale,
+        ) ?: return null
+        keyboard.rows.forEachIndexed { r, row ->
+            val k = row.keys.indexOfFirst { it === key }
+            if (k >= 0) return r to k
+        }
+        return null
+    }
+
+    /** Where [selectedKey] is drawn, in this view's pixels (the same cells the hit-test uses). */
+    private fun selectedBounds(): RectF? {
+        val (selRow, selKey) = selectedKey ?: return null
+        val keyboard = keyboardView.getKeyboard() ?: return null
+        val p = keyboardView.geometryParams() ?: return null
+        var y = p.marginTop
+        keyboard.rows.forEachIndexed { r, row ->
+            val yTop = y + row.shift * p.rowHeight
+            val yBottom = y + (row.shift + row.height) * p.rowHeight
+            var x = p.marginLeft
+            row.keys.forEachIndexed { k, key ->
+                val xLeft = x + key.shift * p.keyWidth
+                val xRight = xLeft + key.width * p.keyWidth
+                if (r == selRow && k == selKey) {
+                    return RectF(
+                        keyboardView.left + xLeft * scale, keyboardView.top + yTop * scale,
+                        keyboardView.left + xRight * scale, keyboardView.top + yBottom * scale,
+                    )
+                }
+                x = xRight
+            }
+            y = yBottom
+        }
+        return null
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val naturalWidth = resources.displayMetrics.widthPixels
