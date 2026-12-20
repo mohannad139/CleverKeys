@@ -2,6 +2,7 @@ package tribixbite.cleverkeys
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -21,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -397,13 +399,13 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
         )
     }
 
-    // Custom Layout Editor Dialog
+    // Custom Layout Editor: a full-screen page drawn over the list (not a dialog)
     showCustomLayoutDialog?.let { (rowId, initialXml) ->
         // The edited row's CURRENT index (-1: a new layout). A row that changed elsewhere while
         // the editor was open has a new id; its edit is then saved as a new layout rather than
         // written over whatever row now sits at the old index (stale-index low, 2026-11-14).
         val index = LayoutRowIds.indexOf(layoutsWithIds, rowId) ?: -1
-        CustomLayoutEditorDialog(
+        CustomLayoutEditorScreen(
             initialXml = initialXml,
             exportThemeEntry = layoutsWithIds.getOrNull(index)?.layout?.theme,
             exportKeyGeometryEntry = layoutsWithIds.getOrNull(index)?.layout?.keyGeometry,
@@ -1117,7 +1119,7 @@ fun AddLayoutDialog(
 }
 
 @Composable
-fun CustomLayoutEditorDialog(
+fun CustomLayoutEditorScreen(
     initialXml: String,
     /** The entry's stored theme binding choice, written onto the root of an exported XML. */
     exportThemeEntry: String?,
@@ -1230,24 +1232,50 @@ fun CustomLayoutEditorDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            )
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Title
-                Text(
-                    text = stringResource(R.string.layout_manager_editor_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(16.dp)
-                )
+    // The editor is a full-screen page drawn over the layout list. System Back and the top-bar
+    // arrow both leave without saving, exactly what the old dialog's Cancel did.
+    BackHandler(onBack = onDismiss)
 
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            // Swallow touches so nothing reaches the list underneath.
+            .pointerInput(Unit) {},
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.layout_manager_editor_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back)
+                            )
+                        }
+                    },
+                    actions = {
+                        TextButton(
+                            onClick = { onSave(xmlText) },
+                            enabled = validationError == null && xmlText.isNotBlank()
+                        ) {
+                            Text(stringResource(R.string.common_save))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .imePadding()
+            ) {
                 // Visual | XML tabs: both edit the same text, so a change in one shows in the other.
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -1349,38 +1377,16 @@ fun CustomLayoutEditorDialog(
                     }
                 }
 
-                // Action buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Remove button (if allowed)
-                    if (allowRemove) {
-                        TextButton(
-                            onClick = onRemove,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Text(stringResource(R.string.common_remove))
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
-                    }
-
-                    Row {
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.common_cancel))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = { onSave(xmlText) },
-                            enabled = validationError == null && xmlText.isNotBlank()
-                        ) {
-                            Text(stringResource(R.string.common_save))
-                        }
+                // Remove (only when editing an existing layout). Save and Cancel are in the top bar.
+                if (allowRemove) {
+                    TextButton(
+                        onClick = onRemove,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text(stringResource(R.string.common_remove))
                     }
                 }
             }
