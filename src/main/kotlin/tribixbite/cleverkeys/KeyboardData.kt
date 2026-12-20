@@ -247,7 +247,12 @@ class KeyboardData private constructor(
         /** Height of the row, without 'shift'. */
         val height: Float,
         /** Extra empty space on the top. */
-        val shift: Float
+        val shift: Float,
+        /**
+         * The layout chose this row's width itself (an explicit `scale`, or a key `shift`), so it
+         * is never stretched to the keyboard's width by [fillRow].
+         */
+        val fixedWidth: Boolean = false
     ) {
         /** Total width of the row. */
         val keysWidth: Float = run {
@@ -269,7 +274,7 @@ class KeyboardData private constructor(
 
         fun mapKeys(f: MapKey): Row {
             val keys_ = keys.map { f.apply(it) }
-            return Row(keys_, height, shift)
+            return Row(keys_, height, shift, fixedWidth)
         }
 
         /** Change the width of every keys so that the row is 's' units wide. */
@@ -298,7 +303,8 @@ class KeyboardData private constructor(
                 val rowStyle = KeyStyles.parse("row", { parser.getAttributeValue(null, it) }, problems)
                 while (expect_tag(parser, "key"))
                     keys.add(Key.parse(parser, rowStyle, problems))
-                var row = Row(keys, maxOf(h, 0.5f), maxOf(shift, 0f))
+                var row = Row(keys, maxOf(h, 0.5f), maxOf(shift, 0f),
+                    fixedWidth = scale > 0f || keys.any { it.shift != 0f })
                 if (scale > 0f)
                     row = row.updateWidth(scale)
                 return row
@@ -680,6 +686,13 @@ class KeyboardData private constructor(
                 }
             }
             val kw = if (specified_kw != 0f) specified_kw else compute_max_width(rows)
+            // A row with fewer keys than the widest one spreads them over the whole row, instead
+            // of keeping the width they have in the other rows and leaving a gap at the end. A
+            // layout that sets `width` on <keyboard> keeps its rows as written.
+            if (specified_kw == 0f) {
+                for (i in rows.indices)
+                    rows[i] = fillRow(rows[i], kw)
+            }
             var kh = 0f
             for (r in rows)
                 kh += r.height + r.shift
@@ -732,6 +745,17 @@ class KeyboardData private constructor(
                 }
             }
             return ThemeSpecXml.parse(themeAttrs, light, dark, problems)
+        }
+
+        /**
+         * [row] with its keys stretched to span [target] key widths when the row is narrower and
+         * the layout did not fix its width ([Row.fixedWidth]); otherwise [row] unchanged.
+         */
+        internal fun fillRow(row: Row, target: Float): Row {
+            if (row.fixedWidth || row.keys.isEmpty()) return row
+            val width = row.keysWidth
+            if (width <= 0f || width >= target - 0.0001f) return row
+            return row.updateWidth(target)
         }
 
         private fun compute_max_width(rows: List<Row>): Float {
