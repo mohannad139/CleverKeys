@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -1257,6 +1259,19 @@ fun CustomLayoutEditorScreen(
                         }
                     },
                     actions = {
+                        // Visual | XML: both edit the same text, so a change in one shows in the other.
+                        EditorModeButton(
+                            selected = visualMode,
+                            onClick = { visualMode = true },
+                            iconRes = R.drawable.ic_editor_visual,
+                            description = stringResource(R.string.layout_visual_tab_visual),
+                        )
+                        EditorModeButton(
+                            selected = !visualMode,
+                            onClick = { visualMode = false },
+                            iconRes = R.drawable.ic_editor_xml,
+                            description = stringResource(R.string.layout_visual_tab_xml),
+                        )
                         TextButton(
                             onClick = { onSave(xmlText) },
                             enabled = validationError == null && xmlText.isNotBlank()
@@ -1277,28 +1292,6 @@ fun CustomLayoutEditorScreen(
                     .padding(paddingValues)
                     .imePadding()
             ) {
-                // Visual | XML tabs: both edit the same text, so a change in one shows in the other.
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (visualMode) {
-                        Button(onClick = { visualMode = true }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.layout_visual_tab_visual))
-                        }
-                        OutlinedButton(onClick = { visualMode = false }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.layout_visual_tab_xml))
-                        }
-                    } else {
-                        OutlinedButton(onClick = { visualMode = true }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.layout_visual_tab_visual))
-                        }
-                        Button(onClick = { visualMode = false }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.layout_visual_tab_xml))
-                        }
-                    }
-                }
-
                 if (visualMode) {
                     LayoutVisualEditor(
                         xml = xmlText,
@@ -1328,54 +1321,58 @@ fun CustomLayoutEditorScreen(
                     )
                 }
 
-                // File Operations
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { importLauncher.launch(arrayOf("text/xml", "*/*")) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(R.string.layout_manager_import_xml))
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            val manager = ShortSwipeCustomizationManager.getInstance(context)
-                            val mappings = manager.getAllMappings()
-                            // The exported file carries the entry's theme binding as the root
-                            // `theme` attribute, so re-importing it restores the binding.
-                            // …and its key-geometry choices as the key_* root attributes.
-                            val themed = LayoutKeyGeometry.applyToXml(
-                                LayoutThemeBinding.applyToXml(xmlText, exportThemeEntry), exportKeyGeometryEntry,
-                            )
-                            val withTheme = if (includeTheme && boundCustomTheme != null) {
-                                tribixbite.cleverkeys.theme.LayoutThemeTransfer.layoutXmlWithCustomTheme(themeProvider, themed, boundCustomTheme)
-                            } else themed
-                            val exported = XmlLayoutExporter.injectMappings(withTheme, mappings)
-                            pendingExportContent = exported.xml
-                            pendingExportSkipped = exported.notWritten.isNotEmpty()
-                            exportLauncher.launch("custom_layout.xml")
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(stringResource(R.string.layout_manager_export_xml))
-                    }
-                }
-
-                if (boundCustomTheme != null) {
+                // Import and export work on the XML text, so they belong to the XML editor only.
+                if (!visualMode) {
+                    // File Operations
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Checkbox(checked = includeTheme, onCheckedChange = { includeTheme = it })
-                        Text(
-                            text = stringResource(R.string.layout_manager_export_include_theme),
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        OutlinedButton(
+                            onClick = { importLauncher.launch(arrayOf("text/xml", "*/*")) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.layout_manager_import_xml))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val manager = ShortSwipeCustomizationManager.getInstance(context)
+                                val mappings = manager.getAllMappings()
+                                // The exported file carries the entry's theme binding as the root
+                                // `theme` attribute, so re-importing it restores the binding.
+                                // …and its key-geometry choices as the key_* root attributes.
+                                val themed = LayoutKeyGeometry.applyToXml(
+                                    LayoutThemeBinding.applyToXml(xmlText, exportThemeEntry), exportKeyGeometryEntry,
+                                )
+                                val withTheme = if (includeTheme && boundCustomTheme != null) {
+                                    tribixbite.cleverkeys.theme.LayoutThemeTransfer.layoutXmlWithCustomTheme(themeProvider, themed, boundCustomTheme)
+                                } else themed
+                                val exported = XmlLayoutExporter.injectMappings(withTheme, mappings)
+                                pendingExportContent = exported.xml
+                                pendingExportSkipped = exported.notWritten.isNotEmpty()
+                                exportLauncher.launch("custom_layout.xml")
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.layout_manager_export_xml))
+                        }
                     }
+
+                    if (boundCustomTheme != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = includeTheme, onCheckedChange = { includeTheme = it })
+                            Text(
+                                text = stringResource(R.string.layout_manager_export_include_theme),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+
                 }
 
                 // Remove (only when editing an existing layout). Save and Cancel are in the top bar.
@@ -1392,6 +1389,26 @@ fun CustomLayoutEditorScreen(
                 }
             }
         }
+    }
+}
+
+/** A small icon button of the editor's Visual | XML switch; the active mode has a filled background. */
+@Composable
+private fun EditorModeButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    @androidx.annotation.DrawableRes iconRes: Int,
+    description: String,
+) {
+    IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    ) {
+        Icon(painterResource(iconRes), contentDescription = description, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -1064,7 +1064,7 @@
     <string name="layout_manager_add_system">Systemlayout hinzufügen</string>
     <string name="layout_manager_custom_desc">Eigenes Tastaturlayout im XML-Format erstellen</string>
     <string name="layout_manager_create_custom">Eigenes Layout erstellen</string>
-    <string name="layout_manager_editor_title">Editor für eigene Layouts</string>
+    <string name="layout_manager_editor_title">Layout-Editor</string>
     <string name="layout_manager_xml_label">Layout-XML</string>
     <string name="layout_manager_import_xml">XML importieren</string>
     <string name="layout_manager_export_xml">XML exportieren</string>

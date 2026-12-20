@@ -1086,7 +1086,7 @@
     <string name="layout_manager_add_system">Aggiungi layout di sistema</string>
     <string name="layout_manager_custom_desc">Crea un layout di tastiera personalizzato in formato XML</string>
     <string name="layout_manager_create_custom">Crea layout personalizzato</string>
-    <string name="layout_manager_editor_title">Editor layout personalizzato</string>
+    <string name="layout_manager_editor_title">Editor layout</string>
     <string name="layout_manager_xml_label">XML del layout</string>
     <string name="layout_manager_import_xml">Importa XML</string>
     <string name="layout_manager_export_xml">Esporta XML</string>

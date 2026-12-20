@@ -1041,7 +1041,7 @@
     <string name="layout_manager_add_system">システムレイアウトを追加</string>
     <string name="layout_manager_custom_desc">XML 形式でカスタムキーボードレイアウトを作成</string>
     <string name="layout_manager_create_custom">カスタムレイアウトを作成</string>
-    <string name="layout_manager_editor_title">カスタムレイアウトエディター</string>
+    <string name="layout_manager_editor_title">レイアウトエディター</string>
     <string name="layout_manager_xml_label">レイアウト XML</string>
     <string name="layout_manager_import_xml">XML をインポート</string>
     <string name="layout_manager_export_xml">XML をエクスポート</string>

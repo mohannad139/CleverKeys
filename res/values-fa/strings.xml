@@ -1083,7 +1083,7 @@
     <string name="layout_manager_add_system">افزودن چیدمان سامانه</string>
     <string name="layout_manager_custom_desc">ایجاد چیدمان سفارشی صفحه‌کلید با قالب XML</string>
     <string name="layout_manager_create_custom">ایجاد چیدمان سفارشی</string>
-    <string name="layout_manager_editor_title">ویرایشگر چیدمان سفارشی</string>
+    <string name="layout_manager_editor_title">ویرایشگر چیدمان</string>
     <string name="layout_manager_xml_label">XML چیدمان</string>
     <string name="layout_manager_import_xml">وارد کردن XML</string>
     <string name="layout_manager_export_xml">برون‌بری XML</string>

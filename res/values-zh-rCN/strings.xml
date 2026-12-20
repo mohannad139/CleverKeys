@@ -1009,7 +1009,7 @@
     <string name="layout_manager_create_custom">创建自定义布局</string>
     <string name="layout_manager_custom_desc">使用 XML 格式创建自定义键盘布局</string>
     <string name="layout_manager_drag_desc">拖动以重新排序</string>
-    <string name="layout_manager_editor_title">自定义布局编辑器</string>
+    <string name="layout_manager_editor_title">布局编辑器</string>
     <string name="layout_manager_export_xml">导出 XML</string>
     <string name="layout_manager_import_xml">导入 XML</string>
     <string name="layout_manager_item_index">布局 %1$d</string>

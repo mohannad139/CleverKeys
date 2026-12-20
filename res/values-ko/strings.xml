@@ -1042,7 +1042,7 @@
     <string name="layout_manager_add_system">시스템 레이아웃 추가</string>
     <string name="layout_manager_custom_desc">XML 형식으로 사용자 정의 키보드 레이아웃 만들기</string>
     <string name="layout_manager_create_custom">사용자 정의 레이아웃 만들기</string>
-    <string name="layout_manager_editor_title">사용자 정의 레이아웃 편집기</string>
+    <string name="layout_manager_editor_title">레이아웃 편집기</string>
     <string name="layout_manager_xml_label">레이아웃 XML</string>
     <string name="layout_manager_import_xml">XML 가져오기</string>
     <string name="layout_manager_export_xml">XML 내보내기</string>

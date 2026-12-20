@@ -1054,7 +1054,7 @@
     <string name="layout_manager_add_system">Добавить системную раскладку</string>
     <string name="layout_manager_custom_desc">Создать пользовательскую раскладку клавиатуры в формате XML</string>
     <string name="layout_manager_create_custom">Создать пользовательскую раскладку</string>
-    <string name="layout_manager_editor_title">Редактор пользовательских раскладок</string>
+    <string name="layout_manager_editor_title">Редактор раскладок</string>
     <string name="layout_manager_xml_label">XML раскладки</string>
     <string name="layout_manager_import_xml">Импорт XML</string>
     <string name="layout_manager_export_xml">Экспорт XML</string>

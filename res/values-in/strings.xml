@@ -1054,7 +1054,7 @@
     <string name="layout_manager_add_system">Tambah Tata Letak Sistem</string>
     <string name="layout_manager_custom_desc">Buat tata letak keyboard kustom menggunakan format XML</string>
     <string name="layout_manager_create_custom">Buat Tata Letak Kustom</string>
-    <string name="layout_manager_editor_title">Editor Tata Letak Kustom</string>
+    <string name="layout_manager_editor_title">Editor Tata Letak</string>
     <string name="layout_manager_xml_label">XML Tata Letak</string>
     <string name="layout_manager_import_xml">Impor XML</string>
     <string name="layout_manager_export_xml">Ekspor XML</string>

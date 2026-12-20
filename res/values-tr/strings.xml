@@ -1056,7 +1056,7 @@
     <string name="layout_manager_add_system">Sistem Düzeni Ekle</string>
     <string name="layout_manager_custom_desc">XML biçimini kullanarak özel bir klavye düzeni oluştur</string>
     <string name="layout_manager_create_custom">Özel Düzen Oluştur</string>
-    <string name="layout_manager_editor_title">Özel Düzen Düzenleyici</string>
+    <string name="layout_manager_editor_title">Düzen Düzenleyici</string>
     <string name="layout_manager_xml_label">Düzen XML\'i</string>
     <string name="layout_manager_import_xml">XML İçe Aktar</string>
     <string name="layout_manager_export_xml">XML Dışa Aktar</string>

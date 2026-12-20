@@ -1028,7 +1028,7 @@
     <string name="layout_manager_create_custom">Створити власний макет</string>
     <string name="layout_manager_custom_desc">Створити власний макет клавіатури у форматі XML</string>
     <string name="layout_manager_drag_desc">Перетягніть, щоб змінити порядок</string>
-    <string name="layout_manager_editor_title">Редактор власних макетів</string>
+    <string name="layout_manager_editor_title">Редактор макетів</string>
     <string name="layout_manager_export_xml">Експорт XML</string>
     <string name="layout_manager_import_xml">Імпорт XML</string>
     <string name="layout_manager_item_index">Макет %1$d</string>

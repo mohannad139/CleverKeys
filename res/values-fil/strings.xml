@@ -1057,7 +1057,7 @@
     <string name="layout_manager_add_system">Idagdag ang System Layout</string>
     <string name="layout_manager_custom_desc">Gumawa ng custom na keyboard layout gamit ang XML format</string>
     <string name="layout_manager_create_custom">Gumawa ng Custom na Layout</string>
-    <string name="layout_manager_editor_title">Editor ng Custom na Layout</string>
+    <string name="layout_manager_editor_title">Editor ng Layout</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">I-import ang XML</string>
     <string name="layout_manager_export_xml">I-export ang XML</string>

@@ -1044,7 +1044,7 @@
     <string name="layout_manager_add_system">Systeemlay-out toevoegen</string>
     <string name="layout_manager_custom_desc">Een aangepaste toetsenbordlay-out maken in XML-formaat</string>
     <string name="layout_manager_create_custom">Aangepaste lay-out maken</string>
-    <string name="layout_manager_editor_title">Editor voor aangepaste lay-out</string>
+    <string name="layout_manager_editor_title">Lay-outeditor</string>
     <string name="layout_manager_xml_label">Lay-out-XML</string>
     <string name="layout_manager_import_xml">XML importeren</string>
     <string name="layout_manager_export_xml">XML exporteren</string>

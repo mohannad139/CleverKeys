@@ -1039,7 +1039,7 @@
     <string name="layout_manager_create_custom">Tạo bố cục tùy chỉnh</string>
     <string name="layout_manager_custom_desc">Tạo bố cục bàn phím tùy chỉnh bằng định dạng XML</string>
     <string name="layout_manager_drag_desc">Kéo để sắp xếp lại</string>
-    <string name="layout_manager_editor_title">Trình soạn bố cục tùy chỉnh</string>
+    <string name="layout_manager_editor_title">Trình soạn bố cục</string>
     <string name="layout_manager_export_xml">Xuất XML</string>
     <string name="layout_manager_import_xml">Nhập XML</string>
     <string name="layout_manager_item_index">Bố cục %1$d</string>
