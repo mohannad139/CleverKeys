@@ -637,7 +637,7 @@ class KeyEventHandler(
                 // Brackets are typed mirrored in right-to-left text, so which one closes depends
                 // on the text before the caret (other marks do not).
                 val closesGroup = if (isBracket) {
-                    SmartAutoSpace.closesGroup(char, SmartAutoSpace.isRtlContext(textBefore))
+                    SmartAutoSpace.bracketCloses(char, textBefore)
                 } else {
                     isPunctChar
                 }
@@ -668,7 +668,9 @@ class KeyEventHandler(
                     // "hello " + "." → "hello. " (enables getCursorCapsMode to detect sentence end)
                     // Personal addition: with "Space after punctuation" every closing mark
                     // that took the automatic space gives its own back after it.
-                    if (isSentenceEndingPunctuation(char) || config.auto_space_after_punctuation) {
+                    // (Not a bracket: an editor that mirrors a typed bracket by its place only does it
+                    // for a lone character, and "( " is two.)
+                    if (isSentenceEndingPunctuation(char) || (config.auto_space_after_punctuation && !isBracket)) {
                         textToCommit = "$char "
                         // SAS-1: re-mark the re-added space as auto-inserted (with a
                         // fresh position stamp) AFTER the commit below — chaining.
@@ -712,7 +714,7 @@ class KeyEventHandler(
                 if (SmartAutoSpace.needsSpaceBeforeOpener(char, before, wordEndStamp, cursorNow)) {
                     textToCommit = " $char"
                     if (char == '\'') markApostropheAfterCommit = true
-                } else if ((if (SmartAutoSpace.isBracket(char)) SmartAutoSpace.closesGroup(char, SmartAutoSpace.isRtlContext(before))
+                } else if ((if (SmartAutoSpace.isBracket(char)) SmartAutoSpace.bracketCloses(char, before)
                             else isSmartPunctuationChar(char)) ||
                     (isQuoteChar(char) && isClosingQuote(char, before))) {
                     attachedCloser = true
@@ -755,7 +757,7 @@ class KeyEventHandler(
         val repairOwedSpace = owedTrailingSpaceWord != null &&
             text.length == 1 && !textToCommit.startsWith(' ') &&
             (text[0].isLetterOrDigit() || (config.space_before_opening_punctuation &&
-                SmartAutoSpace.isSpacedOpener(text[0], owedTrailingSpaceWord))) &&
+                SmartAutoSpace.isSpacedOpener(text[0], conn.getTextBeforeCursor(200, 0) ?: owedTrailingSpaceWord))) &&
             conn.getTextBeforeCursor(owedTrailingSpaceWord.length, 0)?.toString() ==
             owedTrailingSpaceWord
         if (owedTrailingSpaceWord != null && BuildConfig.ENABLE_VERBOSE_LOGGING) {

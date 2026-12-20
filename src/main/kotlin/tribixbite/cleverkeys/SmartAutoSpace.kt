@@ -55,9 +55,7 @@ object SmartAutoSpace {
      * - anything else (letter/digit/closer) → possessive or closing quote —
      *   keep the space (`kids'` + swipe → `kids' toys`, `said."` → `said." Next`)
      */
-    fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?, rtl: Boolean = false): Boolean {
-        // In right-to-left text the brackets are typed mirrored (see [closesGroup]).
-        if (isBracket(prevChar)) return !closesGroup(prevChar, rtl)
+    fun isOpeningPunctuation(prevChar: Char, charBeforePrev: Char?): Boolean {
         if (prevChar in UNAMBIGUOUS_OPENERS) return true
         if (prevChar == '"' || prevChar == '\'') {
             return charBeforePrev == null ||
@@ -73,17 +71,18 @@ object SmartAutoSpace {
      * auto_space_before_suggestion, #151 sync-suppressed fields — is applied
      * by the callers BEFORE consulting this.)
      */
-    fun needsLeadingSpace(prevChar: Char, charBeforePrev: Char?, rtl: Boolean = false): Boolean =
-        !prevChar.isWhitespace() && !isOpeningPunctuation(prevChar, charBeforePrev, rtl)
+    fun needsLeadingSpace(prevChar: Char, charBeforePrev: Char?): Boolean =
+        !prevChar.isWhitespace() && !isOpeningPunctuation(prevChar, charBeforePrev)
 
     /** Feature B: closing punctuation that attaches to the previous word. */
     fun isClosingPunctuation(c: Char): Boolean = c in CLOSING_PUNCTUATION
 
     // ==================== Brackets in right-to-left text (personal addition) ====================
-    // A right-to-left keyboard types the bracket keys mirrored: the key that OPENS a group in
-    // Arabic text produces `)` (drawn as an opening mark there) and the one that closes it
-    // produces `(`. Read literally, `)` swallowed the space before the opening mark and `(` left
-    // the space before the closing one. So in right-to-left text the roles swap.
+    // Which bracket key opens and which closes differs between users and apps: some editors
+    // (WhatsApp) turn the typed `)` into `(` after a space and the other way round after a
+    // letter, so the habit is to press the key that LOOKS right and the character that is typed
+    // says little about the role it plays. In right-to-left text the role is therefore read from
+    // the text instead: a bracket closes a group when one of its family is still open.
 
     fun isBracket(c: Char): Boolean = c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}'
 
@@ -106,14 +105,35 @@ object SmartAutoSpace {
     }
 
     /**
-     * Does typing [c] close a group, so that it attaches to the word before it? Brackets follow
-     * [rtl] (mirrored in right-to-left text); every other mark is [isClosingPunctuation].
+     * Does the bracket [c], typed now after [textBefore], close a group? In left-to-right text by
+     * its character (`)` `]` `}` close, as ever). In right-to-left text by the nesting: it closes
+     * when a bracket of its family (`(` `)`, `[` `]`, `{` `}`) is still open before the caret.
      */
-    fun closesGroup(c: Char, rtl: Boolean): Boolean = when (c) {
-        ')', ']', '}' -> !rtl
-        '(', '[', '{' -> rtl
-        else -> isClosingPunctuation(c)
+    fun bracketCloses(c: Char, textBefore: CharSequence?): Boolean {
+        val open: Char
+        val close: Char
+        when (c) {
+            '(', ')' -> { open = '('; close = ')' }
+            '[', ']' -> { open = '['; close = ']' }
+            '{', '}' -> { open = '{'; close = '}' }
+            else -> return isClosingPunctuation(c)
+        }
+        if (!isRtlContext(textBefore)) return c == close
+        return unmatchedOpeners(textBefore, open, close) > 0
     }
+
+    /** How many [open] brackets are still unclosed in the last [NESTING_WINDOW] characters of [text]. */
+    private fun unmatchedOpeners(text: CharSequence?, open: Char, close: Char): Int {
+        if (text == null) return 0
+        var depth = 0
+        for (i in maxOf(0, text.length - NESTING_WINDOW) until text.length) {
+            val ch = text[i]
+            if (ch == open) depth++ else if (ch == close && depth > 0) depth--
+        }
+        return depth
+    }
+
+    private const val NESTING_WINDOW = 300
 
     // ==================== Feature C: a space before opening punctuation ====================
     // Maintainer 2026-11-07 ("Space before opening punctuation", default on): when swipe typing,
@@ -179,8 +199,8 @@ object SmartAutoSpace {
      * [apostropheRole] is [ApostropheRole.OPENING].
      */
     fun isSpacedOpener(c: Char, textBefore: CharSequence): Boolean = when (c) {
-        // Brackets: the mirrored pair in right-to-left text (see [closesGroup]).
-        '(', '[', '{', ')', ']', '}' -> !closesGroup(c, isRtlContext(textBefore))
+        // Brackets: the role is read from the text in right-to-left text (see [bracketCloses]).
+        '(', '[', '{', ')', ']', '}' -> !bracketCloses(c, textBefore)
         in SPACED_OPENERS -> true
         '"' -> textBefore.count { it == '"' } % 2 == 0
         '\'' -> apostropheRole(textBefore.trimEnd()) == ApostropheRole.OPENING

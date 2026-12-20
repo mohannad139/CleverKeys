@@ -2245,18 +2245,14 @@ class SuggestionHandler(
                     try {
                         // SAS-1: read TWO chars — straight quotes " and ' are opener vs
                         // possessive/closing depending on the char before them
-                        // 32 characters, not 2: a bracket's role depends on the text direction
-                        // before it (mirrored in right-to-left text, SmartAutoSpace.closesGroup).
-                        val textBefore = inputConnection.getTextBeforeCursor(32, 0)
+                        val textBefore = inputConnection.getTextBeforeCursor(2, 0)
                         if (textBefore != null && textBefore.isNotEmpty()) {
                             val prevChar = textBefore.last()
                             val charBeforePrev =
                                 if (textBefore.length >= 2) textBefore[textBefore.length - 2] else null
                             // SAS-1: no leading auto-space after opening punctuation
                             // ( [ { " ' “ ‘ ¿ ¡ — `("` + swipe "word" → `(word`, not `( word`
-                            SmartAutoSpace.needsLeadingSpace(
-                                prevChar, charBeforePrev, SmartAutoSpace.isRtlContext(textBefore)
-                            )
+                            SmartAutoSpace.needsLeadingSpace(prevChar, charBeforePrev)
                         } else {
                             false
                         }
@@ -2270,7 +2266,12 @@ class SuggestionHandler(
                 // Don't add trailing space if one already exists to avoid double spaces
                 val hasSpaceAfter = try {
                     val textAfter = inputConnection.getTextAfterCursor(1, 0)
-                    textAfter != null && textAfter.isNotEmpty() && textAfter[0].isWhitespace()
+                    // A line break is not a space: some editors (Claude's message box in a browser)
+                    // report "\n\n" after the caret even at the end of the text, which made every
+                    // tap read as a mid-sentence replacement and add no space.
+                    textAfter != null && textAfter.isNotEmpty() && textAfter[0].isWhitespace() &&
+                        textAfter[0] != '\n' && textAfter[0] != '\r' &&
+                        textAfter[0] != '\u2028' && textAfter[0] != '\u2029'
                 } catch (e: Exception) {
                     false
                 }
