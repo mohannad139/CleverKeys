@@ -128,6 +128,19 @@ object LayoutSubkeyXml {
         return swap(xml, keys[keyIndex], keys[keyIndex + delta])
     }
 
+    /**
+     * Key ([rowA], [keyA]) and key ([rowB], [keyB]) trade places, each as the whole element it is:
+     * everything it carries (swipe values, variants, width, label and flags) goes with it. The two may
+     * be in different rows; the blanks and comments around them stay where they are. Swapping a key
+     * with itself changes nothing.
+     */
+    fun swapKeys(xml: String, rowA: Int, keyA: Int, rowB: Int, keyB: Int): String {
+        val a = keySpan(xml, rowA, keyA)
+        val b = keySpan(xml, rowB, keyB)
+        if (rowA == rowB && keyA == keyB) return xml
+        return swap(xml, a, b)
+    }
+
     /** A new row holding one key, at [index] (0 = first, the row count = last). */
     fun insertRow(xml: String, index: Int, mainValue: String): String {
         val rows = rowSpans(xml)

@@ -3275,8 +3275,13 @@
     <string name="layout_visual_key_value">Key value</string>
     <string name="layout_visual_key_label">Key label</string>
     <string name="layout_visual_done">Done</string>
-    <string name="layout_visual_help">Help</string>
-    <string name="layout_visual_help_text">Tap a key on the keyboard below to edit it. In the grid, the middle cell is the key itself and the eight around it are its swipe directions: tap a cell, then edit its value, label and options. The buttons beside the plus are the key\'s long-press variants; each one has its own value, label and options. The trash can clears the picked cell or variant; on the middle cell it deletes the whole key with everything on it, after asking.</string>
+    <string name="layout_visual_add_key_left">Add a key to the left</string>
+    <string name="layout_visual_add_key_right">Add a key to the right</string>
+    <string name="layout_visual_add_row_above">Add a row above</string>
+    <string name="layout_visual_add_row_below">Add a row below</string>
+    <string name="layout_visual_swap_key">Swap with another key</string>
+    <string name="layout_visual_swap_hint">Tap the key to swap places with on the keyboard below. The key moves with everything on it.</string>
+    <string name="layout_visual_variant_add_row">Add a variant on a new line</string>
     <string name="layout_visual_delete_key_title">Delete this key?</string>
     <string name="layout_visual_delete_key_body">The key and everything on it (its swipe values and variants) will be removed from the layout.</string>
     <string name="layout_visual_variant_title">Variant</string>

@@ -187,6 +187,27 @@ class SlotDefinitionEditorTest {
     }
 
     @Test
+    fun aVariantCanBeAddedToAnyRowOrToANewOne() {
+        val rows = VariantListEditor.parse("a|b;c")
+        assertThat(VariantListEditor.format(VariantListEditor.addToRow(rows, 0, "X"))).isEqualTo("a|b|X;c")
+        assertThat(VariantListEditor.format(VariantListEditor.addToRow(rows, 1, "X"))).isEqualTo("a|b;c|X")
+        // The row count (or beyond) means a new row; with no rows at all the first one.
+        assertThat(VariantListEditor.format(VariantListEditor.addToRow(rows, 2, "X"))).isEqualTo("a|b;c;X")
+        assertThat(VariantListEditor.format(VariantListEditor.addToRow(emptyList(), 0, "X"))).isEqualTo("X")
+    }
+
+    @Test
+    fun theAddedVariantIsFoundAtItsReadingPosition() {
+        val rows = VariantListEditor.parse("a|b;c")
+        for (target in 0..2) {
+            val added = VariantListEditor.addToRow(rows, target, "X")
+            val at = VariantListEditor.flatIndexOfAdded(rows, target)
+            assertThat(VariantListEditor.flatten(added)[at]).isEqualTo("X")
+        }
+        assertThat(VariantListEditor.flatIndexOfAdded(emptyList(), 0)).isEqualTo(0)
+    }
+
+    @Test
     fun replacingAVariantKeepsItsCell() {
         val rows = VariantListEditor.parse("a|b;c")
         assertThat(VariantListEditor.format(VariantListEditor.replaceAt(rows, 0, "A"))).isEqualTo("A|b;c")

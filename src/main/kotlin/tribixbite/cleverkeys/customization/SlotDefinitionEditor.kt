@@ -138,6 +138,21 @@ object VariantListEditor {
     fun add(rows: List<List<String>>, item: String): List<List<String>> =
         if (rows.isEmpty()) listOf(listOf(item)) else rows.dropLast(1) + listOf(rows.last() + item)
 
+    /**
+     * [item] appended to row [rowIndex] of [rows]. An index past the last row (the row count, or any
+     * index when there are no rows) starts a new row with it.
+     */
+    fun addToRow(rows: List<List<String>>, rowIndex: Int, item: String): List<List<String>> =
+        if (rowIndex in rows.indices) {
+            rows.mapIndexed { i, row -> if (i == rowIndex) row + item else row }
+        } else {
+            rows + listOf(listOf(item))
+        }
+
+    /** Where in [flatten]'s order the item that [addToRow] adds to row [rowIndex] ends up. */
+    fun flatIndexOfAdded(rows: List<List<String>>, rowIndex: Int): Int =
+        if (rowIndex in rows.indices) rows.take(rowIndex + 1).sumOf { it.size } else rows.sumOf { it.size }
+
     /** The rows with the item at [flatIndex] of [flatten] replaced by [item], in the same cell. */
     fun replaceAt(rows: List<List<String>>, flatIndex: Int, item: String): List<List<String>> {
         var remaining = flatIndex

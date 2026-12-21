@@ -35,6 +35,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +79,8 @@ fun LayoutVisualEditor(
     val mains = remember(xml) { runCatching { LayoutSubkeyXml.mainValues(xml) }.getOrNull() }
     var rowIndex by rememberSaveable { mutableStateOf(-1) }
     var keyIndex by rememberSaveable { mutableStateOf(-1) }
+    // The picked key waits for the key to swap places with, tapped on the keyboard below.
+    var swapping by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         if (counts == null || mains == null) {
@@ -92,14 +97,41 @@ fun LayoutVisualEditor(
                 when {
                     row < 0 -> RowsList(xml, counts, mains, onXmlChange) { rowIndex = it; keyIndex = -1 }
                     key < 0 -> KeysList(xml, row, mains[row], onXmlChange, onBack = { rowIndex = -1 }) { keyIndex = it }
-                    else -> KeyDetail(xml, row, key, keysInRow = counts[row], onBack = { keyIndex = -1 }, onXmlChange = onXmlChange)
+                    else -> KeyDetail(
+                        xml, row, key, keysInRow = counts[row],
+                        onBack = { keyIndex = -1; swapping = false },
+                        onSelect = { r, k -> rowIndex = r; keyIndex = k; swapping = false },
+                        swapping = swapping,
+                        onToggleSwap = { swapping = !swapping },
+                        onXmlChange = onXmlChange,
+                    )
                 }
             }
             // The keyboard itself: a tap picks that key, whatever the editing area showed before.
             EditableLayoutPreview(
                 xml = xml,
                 selected = if (row >= 0 && key >= 0) row to key else null,
-                onKeyTapped = { r, k -> rowIndex = r; keyIndex = k },
+                onKeyTapped = { r, k ->
+                    if (swapping && row >= 0 && key >= 0) {
+                        swapping = false
+                        if (r != row || k != key) {
+                            val out = try {
+                                LayoutSubkeyXml.swapKeys(xml, row, key, r, k)
+                            } catch (e: IllegalArgumentException) {
+                                null
+                            }
+                            if (out != null) {
+                                onXmlChange(out)
+                                // The picked key stays the picked one, at the place it moved to.
+                                rowIndex = r
+                                keyIndex = k
+                            }
+                        }
+                    } else {
+                        rowIndex = r
+                        keyIndex = k
+                    }
+                },
                 maxHeight = 260.dp,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
@@ -408,9 +440,13 @@ private fun isCommandName(text: String): Boolean = KeyValue.getSpecialKeyByName(
 
 /**
  * One key, laid out like the keyboard draws it: a 3×3 grid of its slots (the tap value in the middle,
- * the eight swipe directions around it) and, above it, one button per long-press variant. Tap a cell
- * or a variant to pick it; its value, label and options are edited beside the grid. A variant is a key
- * definition like any other slot, so each one has the same settings.
+ * the eight swipe directions around it). A small button inside the middle cell swaps the nine cells for
+ * the key's long-press variants, one line per `;` row with one button per item. Tap a cell or a variant
+ * to pick it; its value, label and options are edited beside it. A variant is a key definition like any
+ * other slot, so each one has the same settings.
+ *
+ * The top row has done, delete, and the structure buttons: add a key left/right of this one, add a row
+ * above/below it, and swap this key (with everything on it) with another one tapped on the keyboard.
  *
  * Laid out left-to-right whatever the app's language: the directions are physical (west is the left
  * edge of the key), so mirroring the grid in a right-to-left locale would swap them.
@@ -423,6 +459,11 @@ private fun KeyDetail(
     /** How many keys the row has: the last one cannot be deleted (delete the row instead). */
     keysInRow: Int,
     onBack: () -> Unit,
+    /** Make another key the picked one: the one just added, or this one at its new place after a swap. */
+    onSelect: (row: Int, key: Int) -> Unit,
+    /** True while the next key tapped on the keyboard below is the one to swap places with. */
+    swapping: Boolean,
+    onToggleSwap: () -> Unit,
     onXmlChange: (String) -> Unit,
 ) {
     val attrs = remember(xml, row, key) {
@@ -432,9 +473,16 @@ private fun KeyDetail(
     var selectedVariant by rememberSaveable(row, key) { mutableStateOf(-1) }
     var editingWidth by remember { mutableStateOf(false) }
     var editingText by remember { mutableStateOf(false) }
-    var addingVariant by remember { mutableStateOf(false) }
-    var showHelp by remember { mutableStateOf(false) }
+    // The row of the variants a new one goes to (the row count = a new row); null when not adding.
+    var addingVariantRow by remember { mutableStateOf<Int?>(null) }
     var confirmDeleteKey by remember { mutableStateOf(false) }
+    // Where a key (its index in this row) or a row (its index among the rows) is being added; null when not.
+    var addingKeyAt by remember { mutableStateOf<Int?>(null) }
+    var addingRowAt by remember { mutableStateOf<Int?>(null) }
+    var keyMenu by remember { mutableStateOf(false) }
+    var rowMenu by remember { mutableStateOf(false) }
+    // The variants take the place of the nine cells while this is on.
+    var showVariants by rememberSaveable(row, key) { mutableStateOf(false) }
     val badNumber = stringResource(R.string.layout_visual_bad_number)
     val badVariantChar = stringResource(R.string.layout_visual_variant_bad_char)
     val directions = remember { SwipeDirection.values().toList() }
@@ -528,34 +576,50 @@ private fun KeyDetail(
                 ) {
                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_delete))
                 }
-                SquareButton(onClick = { showHelp = true }) {
-                    Text("?", style = MaterialTheme.typography.titleLarge)
-                }
-                // A new long-press variant for this key; it is picked once added.
-                SquareButton(onClick = { addingVariant = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.layout_visual_variant_add))
-                }
-            }
-
-            // The key's long-press variants: one independent button each. Adding one is the plus at the
-            // top; a picked variant is deleted with the delete button there too.
-            if (variantItems.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    variantItems.forEachIndexed { i, item ->
-                        val shown = SlotFields(item, ::isCommandName)
-                        CellBox(
-                            text = shown.label.ifEmpty { shown.value },
-                            selected = i == selectedVariant,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 4.dp),
-                        ) { selectedVariant = i }
+                // A new key beside this one, in this row.
+                Box {
+                    SquareButton(onClick = { keyMenu = true }) {
+                        Icon(painterResource(R.drawable.ic_editor_add_key), contentDescription = stringResource(R.string.layout_visual_add_key))
+                    }
+                    DropdownMenu(expanded = keyMenu, onDismissRequest = { keyMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.layout_visual_add_key_left)) },
+                            onClick = { keyMenu = false; addingKeyAt = key },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.layout_visual_add_key_right)) },
+                            onClick = { keyMenu = false; addingKeyAt = key + 1 },
+                        )
                     }
                 }
+                // A new row above or below the one this key is in.
+                Box {
+                    SquareButton(onClick = { rowMenu = true }) {
+                        Icon(painterResource(R.drawable.ic_editor_add_row), contentDescription = stringResource(R.string.layout_visual_add_row))
+                    }
+                    DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.layout_visual_add_row_above)) },
+                            onClick = { rowMenu = false; addingRowAt = row },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.layout_visual_add_row_below)) },
+                            onClick = { rowMenu = false; addingRowAt = row + 1 },
+                        )
+                    }
+                }
+                // Swap this key, with all it carries, for the next one tapped on the keyboard below.
+                SquareButton(highlighted = swapping, onClick = onToggleSwap) {
+                    Icon(painterResource(R.drawable.ic_editor_swap), contentDescription = stringResource(R.string.layout_visual_swap_key))
+                }
+            }
+            if (swapping) {
+                Text(
+                    text = stringResource(R.string.layout_visual_swap_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
 
             Row(
@@ -629,19 +693,70 @@ private fun KeyDetail(
                         Text(stringResource(R.string.layout_visual_edit_as_text))
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (r in 0 until 3) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (c in 0 until 3) {
-                                val index = r * 3 + c
-                                val cell = fieldsOf(slotAt(index))
-                                CellBox(
-                                    text = cell.label.ifEmpty { cell.value },
-                                    selected = index == selected && !variantActive,
-                                    modifier = Modifier.size(60.dp),
-                                ) {
-                                    selected = index
-                                    selectedVariant = -1
+                // Three cells of 60dp and the gaps between them: the variants use the same width.
+                Column(modifier = Modifier.width(188.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (showVariants) {
+                        VariantsGrid(
+                            rows = variantRows,
+                            selectedFlat = if (variantActive) selectedVariant else -1,
+                            onSelect = { selectedVariant = it },
+                            onAdd = { addingVariantRow = it },
+                            onBack = {
+                                showVariants = false
+                                selectedVariant = -1
+                            },
+                        )
+                    } else {
+                        for (r in 0 until 3) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (c in 0 until 3) {
+                                    val index = r * 3 + c
+                                    val cell = fieldsOf(slotAt(index))
+                                    val pick = {
+                                        selected = index
+                                        selectedVariant = -1
+                                    }
+                                    if (index == CENTER_CELL) {
+                                        val variantsDescription = stringResource(R.string.layout_visual_slot_variants)
+                                        Box(modifier = Modifier.size(60.dp)) {
+                                            CellBox(
+                                                text = cell.label.ifEmpty { cell.value },
+                                                selected = index == selected && !variantActive,
+                                                modifier = Modifier.fillMaxSize(),
+                                                onClick = pick,
+                                            )
+                                            // Small button inside the key: opens its variants in place of these
+                                            // nine cells. It shows how many there are, a plus when there are none.
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .padding(3.dp)
+                                                    .size(22.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                                    .semantics { contentDescription = variantsDescription }
+                                                    .clickable {
+                                                        selected = CENTER_CELL
+                                                        selectedVariant = if (variantItems.isEmpty()) -1 else 0
+                                                        showVariants = true
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = if (variantItems.isEmpty()) "+" else variantItems.size.toString(),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        CellBox(
+                                            text = cell.label.ifEmpty { cell.value },
+                                            selected = index == selected && !variantActive,
+                                            modifier = Modifier.size(60.dp),
+                                            onClick = pick,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -693,10 +808,10 @@ private fun KeyDetail(
         )
     }
 
-    if (addingVariant) {
+    addingVariantRow?.let { targetRow ->
         var item by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { addingVariant = false },
+            onDismissRequest = { addingVariantRow = null },
             title = { Text(stringResource(R.string.layout_visual_new_variant_title)) },
             text = {
                 OutlinedTextField(
@@ -716,15 +831,59 @@ private fun KeyDetail(
                 TextButton(
                     enabled = VariantListEditor.isValidItem(item),
                     onClick = {
-                        commit(Slot.Variants, VariantListEditor.format(VariantListEditor.add(variantRows, item)))
+                        val picked = VariantListEditor.flatIndexOfAdded(variantRows, targetRow)
+                        commit(Slot.Variants, VariantListEditor.format(VariantListEditor.addToRow(variantRows, targetRow, item)))
                         // The new variant is picked, ready for its own label and options.
-                        selectedVariant = variantItems.size
-                        addingVariant = false
+                        selectedVariant = picked
+                        addingVariantRow = null
                     },
                 ) { Text(stringResource(R.string.common_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { addingVariant = false }) { Text(stringResource(R.string.common_cancel)) }
+                TextButton(onClick = { addingVariantRow = null }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    addingKeyAt?.let { at ->
+        ValueEditDialog(
+            title = stringResource(R.string.layout_visual_new_key_title),
+            initial = "",
+            problemOf = { keyDefinitionProblem(it) },
+            describe = true,
+            allowClear = false,
+            onDismiss = { addingKeyAt = null },
+            onSave = { value ->
+                addingKeyAt = null
+                if (value != null) {
+                    val out = try { LayoutSubkeyXml.insertKey(xml, row, at, value) } catch (e: IllegalArgumentException) { null }
+                    if (out != null) {
+                        onXmlChange(out)
+                        // The new key is the picked one, so another press adds beside it, in order.
+                        onSelect(row, at)
+                    }
+                }
+            },
+        )
+    }
+
+    addingRowAt?.let { at ->
+        ValueEditDialog(
+            title = stringResource(R.string.layout_visual_new_row_title),
+            initial = "",
+            problemOf = { keyDefinitionProblem(it) },
+            describe = true,
+            allowClear = false,
+            onDismiss = { addingRowAt = null },
+            onSave = { value ->
+                addingRowAt = null
+                if (value != null) {
+                    val out = try { LayoutSubkeyXml.insertRow(xml, at, value) } catch (e: IllegalArgumentException) { null }
+                    if (out != null) {
+                        onXmlChange(out)
+                        onSelect(at, 0)
+                    }
+                }
             },
         )
     }
@@ -750,27 +909,92 @@ private fun KeyDetail(
             },
         )
     }
+}
 
-    if (showHelp) {
-        AlertDialog(
-            onDismissRequest = { showHelp = false },
-            title = { Text(stringResource(R.string.layout_visual_help)) },
-            text = { Text(stringResource(R.string.layout_visual_help_text)) },
-            confirmButton = {
-                TextButton(onClick = { showHelp = false }) { Text(stringResource(R.string.layout_visual_done)) }
-            },
-        )
+/**
+ * A key's variants as the long-press popup lays them out: one line per `;` row of the attribute, each
+ * item its own button (the lines are read with [VariantListEditor.parse], so a row stays a row). A small
+ * plus ends each line for another item there, and one more under the last line starts a new line.
+ * [selectedFlat] counts the items in reading order, as [VariantListEditor.flatten] does.
+ */
+@Composable
+private fun VariantsGrid(
+    rows: List<List<String>>,
+    selectedFlat: Int,
+    onSelect: (flatIndex: Int) -> Unit,
+    onAdd: (rowIndex: Int) -> Unit,
+    onBack: () -> Unit,
+) {
+    // Where each line's first item sits in reading order.
+    val starts = rows.runningFold(0) { total, row -> total + row.size }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallButton(onClick = onBack) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.layout_visual_back),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        rows.forEachIndexed { r, row ->
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                row.forEachIndexed { c, item ->
+                    val shown = SlotFields(item, ::isCommandName)
+                    CellBox(
+                        text = shown.label.ifEmpty { shown.value },
+                        selected = starts[r] + c == selectedFlat,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    ) { onSelect(starts[r] + c) }
+                }
+                SmallButton(onClick = { onAdd(r) }) {
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.layout_visual_variant_add),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        SmallButton(onClick = { onAdd(rows.size) }) {
+            Icon(
+                painterResource(R.drawable.ic_editor_add_row),
+                contentDescription = stringResource(R.string.layout_visual_variant_add_row),
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
-/** A rounded square button for the editor's icon actions. */
+/** A small rounded button, for controls that sit inside a cell grid rather than in the top row. */
 @Composable
-private fun SquareButton(onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) {
+private fun SmallButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** A rounded square button for the editor's icon actions; [highlighted] marks a mode that is on. */
+@Composable
+private fun SquareButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    highlighted: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val base = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     Box(
         modifier = Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.4f))
+            .background(base.copy(alpha = if (enabled) 1f else 0.4f))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

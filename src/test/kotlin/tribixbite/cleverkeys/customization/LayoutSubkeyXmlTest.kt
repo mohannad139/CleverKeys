@@ -182,6 +182,24 @@ class LayoutSubkeyXmlTest {
     }
 
     @Test
+    fun swappingKeysTradesTheWholeElementsEvenAcrossRows() {
+        // b (width 2) goes to the second row, d comes to its place; each carries its own attributes.
+        val across = LayoutSubkeyXml.swapKeys(grid, 0, 1, 1, 0)
+        assertThat(mains(across)).containsExactly(listOf("a", "d", "c"), listOf("b")).inOrder()
+        assertThat(LayoutSubkeyXml.keyAttributes(across, 1, 0)["width"]).isEqualTo("2")
+        assertThat(across).contains("<!-- between -->")
+
+        // Within a row, in either argument order.
+        assertThat(mains(LayoutSubkeyXml.swapKeys(grid, 0, 0, 0, 2))[0]).containsExactly("c", "b", "a").inOrder()
+        assertThat(mains(LayoutSubkeyXml.swapKeys(grid, 0, 2, 0, 0))[0]).containsExactly("c", "b", "a").inOrder()
+
+        // Swapping twice puts everything back, and a key with itself is no change.
+        assertThat(LayoutSubkeyXml.swapKeys(across, 0, 1, 1, 0)).isEqualTo(grid)
+        assertThat(LayoutSubkeyXml.swapKeys(grid, 0, 1, 0, 1)).isEqualTo(grid)
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.swapKeys(grid, 0, 0, 5, 0) }
+    }
+
+    @Test
     fun rowsCanBeInsertedDuplicatedMovedAndDeleted() {
         val inserted = LayoutSubkeyXml.insertRow(grid, 1, "N")
         assertThat(mains(inserted)).containsExactly(listOf("a", "b", "c"), listOf("N"), listOf("d")).inOrder()
