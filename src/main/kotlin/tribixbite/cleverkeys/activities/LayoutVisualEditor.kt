@@ -477,6 +477,10 @@ private fun KeyDetail(
     // FLAG_HIDDEN_LABEL only suppresses the small corner label that a swipe direction draws; the
     // middle label and the variants popup never read it, so it is not offered for them.
     val hiddenLabelApplies = !isMainKey && !variantActive
+    // A display-only key does nothing and the parser reads none of its flags (":display" builds the key
+    // from its text alone), so no option can change it. Nor can they on a definition that has no flags
+    // to edit (a command name, a macro).
+    val optionsApply = fields.canEditFlags && !fields.displayOnly
 
     fun problemOf(candidate: String?): String? = when {
         candidate == null -> null
@@ -527,17 +531,20 @@ private fun KeyDetail(
                 SquareButton(onClick = { showHelp = true }) {
                     Text("?", style = MaterialTheme.typography.titleLarge)
                 }
+                // A new long-press variant for this key; it is picked once added.
+                SquareButton(onClick = { addingVariant = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.layout_visual_variant_add))
+                }
             }
 
-            // The key's long-press variants: one independent button each, and add. A picked variant is
-            // deleted with the delete button at the top.
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            // The key's long-press variants: one independent button each. Adding one is the plus at the
+            // top; a picked variant is deleted with the delete button there too.
+            if (variantItems.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     variantItems.forEachIndexed { i, item ->
@@ -548,9 +555,6 @@ private fun KeyDetail(
                             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).padding(horizontal = 4.dp),
                         ) { selectedVariant = i }
                     }
-                }
-                SquareButton(onClick = { addingVariant = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.layout_visual_variant_add))
                 }
             }
 
@@ -602,13 +606,13 @@ private fun KeyDetail(
                         RadioRow(
                             label = stringResource(R.string.layout_visual_hold_default),
                             selected = holdChoice == null,
-                            enabled = fields.canEditFlags && (!hasVariants || holdChoice != null),
+                            enabled = optionsApply && (!hasVariants || holdChoice != null),
                         ) { chooseHold(null) }
                         HOLD_FLAGS.forEach { flag ->
                             RadioRow(
                                 label = stringResource(flagLabelRes(flag)),
                                 selected = holdChoice == flag,
-                                enabled = fields.canEditFlags && !hasVariants,
+                                enabled = optionsApply && !hasVariants,
                             ) { chooseHold(flag) }
                         }
                     }
@@ -616,7 +620,7 @@ private fun KeyDetail(
                         FlagRow(
                             label = stringResource(flagLabelRes(flag)),
                             checked = flag in fields.flags,
-                            enabled = fields.canEditFlags && (flag != "hidden" || hiddenLabelApplies),
+                            enabled = optionsApply && (flag != "hidden" || hiddenLabelApplies),
                         ) { commitActive(fields.withFlag(flag, it)) }
                     }
                     TextButton(onClick = { editingText = true }) {
