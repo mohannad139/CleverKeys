@@ -130,7 +130,7 @@ object Defaults {
     const val LONGPRESS_INTERVAL = 25
     const val KEYREPEAT_ENABLED = true
     // Personal patch (not upstream): the merged "Key hold action" choice (nothing/repeat/
-    // popover/variants) that keyrepeat_enabled and subkey_popover_enabled are now derived from.
+    // popover) that keyrepeat_enabled and subkey_popover_enabled are now derived from.
     const val KEY_HOLD_ACTION = "popover"
     // 2026-05-15: changed default to true — letter auto-repeat is rarely
     // useful and frequently surprising; modern keyboards (Gboard, SwiftKey)

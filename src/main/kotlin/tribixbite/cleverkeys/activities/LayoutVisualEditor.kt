@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -392,8 +394,15 @@ private val GRID_SLOTS: List<SwipeDirection?> = listOf(
 )
 private const val CENTER_CELL = 4
 
-/** The option flags shown under the value fields, in this order (all are in KeyDefinitionText.KNOWN_FLAGS). */
-private val SHOWN_FLAGS = listOf("force_repeat", "force_popover", "dim", "small", "hidden")
+/** The independent option flags shown as switches under the value fields, in this order. */
+private val SHOWN_FLAGS = listOf("dim", "small", "hidden")
+
+/**
+ * What holding the key does, as one choice: Pointers lets FLAG_FORCE_REPEAT win over FLAG_FORCE_POPOVER,
+ * so having both set means nothing more than repeat alone. They are shown as radio options, with a
+ * third for neither (the keyboard's own setting decides).
+ */
+private val HOLD_FLAGS = listOf("force_repeat", "force_popover")
 
 private fun isCommandName(text: String): Boolean = KeyValue.getSpecialKeyByName(text) != null
 
@@ -581,6 +590,28 @@ private fun KeyDetail(
                         checked = fields.displayOnly,
                         enabled = fields.canToggleDisplayOnly,
                     ) { commitActive(fields.withDisplayOnly(it)) }
+                    // A key that has variants always opens its variants grid when held (Pointers checks that
+                    // first), so neither hold flag can have any effect on it.
+                    val holdChoice = HOLD_FLAGS.firstOrNull { it in fields.flags }
+                    val hasVariants = variantItems.isNotEmpty()
+                    run {
+                        fun chooseHold(choice: String?) {
+                            if (choice != holdChoice) commitActive(fields.withExclusiveFlag(HOLD_FLAGS, choice))
+                        }
+                        // "Default" stays available while a flag is set, so a leftover one can still be cleared.
+                        RadioRow(
+                            label = stringResource(R.string.layout_visual_hold_default),
+                            selected = holdChoice == null,
+                            enabled = fields.canEditFlags && (!hasVariants || holdChoice != null),
+                        ) { chooseHold(null) }
+                        HOLD_FLAGS.forEach { flag ->
+                            RadioRow(
+                                label = stringResource(flagLabelRes(flag)),
+                                selected = holdChoice == flag,
+                                enabled = fields.canEditFlags && !hasVariants,
+                            ) { chooseHold(flag) }
+                        }
+                    }
                     SHOWN_FLAGS.forEach { flag ->
                         FlagRow(
                             label = stringResource(flagLabelRes(flag)),
@@ -760,6 +791,24 @@ private fun CellBox(text: String, selected: Boolean, modifier: Modifier = Modifi
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(2.dp),
+        )
+    }
+}
+
+/** One option of a group of which only one can be on, drawn as a radio button with its label. */
+@Composable
+private fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         )
     }
 }

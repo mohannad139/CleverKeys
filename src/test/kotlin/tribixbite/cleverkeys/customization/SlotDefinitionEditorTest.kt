@@ -115,6 +115,47 @@ class SlotDefinitionEditorTest {
         assertThat(parts.flags).containsExactly("small")
     }
 
+    private val hold = listOf("force_repeat", "force_popover")
+
+    @Test
+    fun holdFlagsExcludeEachOther() {
+        val repeat = fields("a").withExclusiveFlag(hold, "force_repeat")!!
+        assertThat(fields(repeat).flags).containsExactly("force_repeat")
+
+        val popup = fields(repeat).withExclusiveFlag(hold, "force_popover")!!
+        assertThat(fields(popup).flags).containsExactly("force_popover")
+
+        val neither = fields(popup).withExclusiveFlag(hold, null)!!
+        assertThat(fields(neither).flags).isEmpty()
+        assertThat(fields(neither).value).isEqualTo("a")
+    }
+
+    @Test
+    fun aConflictingPairIsResolvedToTheChosenOne() {
+        val both = fields("a").withFlag("force_repeat", true)!!.let { fields(it).withFlag("force_popover", true)!! }
+        assertThat(fields(both).flags).containsExactly("force_repeat", "force_popover")
+
+        val resolved = fields(both).withExclusiveFlag(hold, "force_popover")!!
+        assertThat(fields(resolved).flags).containsExactly("force_popover")
+    }
+
+    @Test
+    fun exclusiveFlagLeavesOtherFlagsAlone() {
+        val small = fields("a").withFlag("small", true)!!
+        val out = fields(small).withExclusiveFlag(hold, "force_repeat")!!
+        assertThat(fields(out).flags).containsExactly("small", "force_repeat")
+
+        val switched = fields(out).withExclusiveFlag(hold, "force_popover")!!
+        assertThat(fields(switched).flags).containsExactly("small", "force_popover")
+    }
+
+    @Test
+    fun exclusiveFlagIsRefusedWhereFlagsCannotBeEdited() {
+        val command = fields("cursor_left_char", "cursor_left_char")
+        assertThat(command.withExclusiveFlag(hold, "force_repeat")).isEqualTo("cursor_left_char")
+        assertThat(fields(null).withExclusiveFlag(hold, "force_repeat")).isNull()
+    }
+
     @Test
     fun variantsUseThePipeThatTheKeyboardParserReads() {
         val rows = VariantListEditor.parse("a|b;c")

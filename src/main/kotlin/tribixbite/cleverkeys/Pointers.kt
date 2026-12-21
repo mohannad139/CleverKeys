@@ -2073,7 +2073,7 @@ class Pointers(
         // Personal patch (not upstream): FLAG_FORCE_REPEAT guarantees repeat for this key
         // regardless of the keyrepeat_enabled/keyrepeat_backspace_only global settings. Backspace
         // is always an exception too — now that keyrepeat_enabled is derived from the merged
-        // "Key hold action" choice, picking "Subkey popover"/"Variants"/"Nothing" there must not
+        // "Key hold action" choice, picking "Subkey popover"/"Nothing" there must not
         // silently turn off held-backspace-deletes, which the popover already excludes it from
         // anyway (isSubkeyPopoverKey) — it would otherwise just stop doing anything at all.
         if (kv.hasFlagsAny(KeyValue.FLAG_FORCE_REPEAT) ||

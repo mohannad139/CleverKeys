@@ -140,13 +140,13 @@ internal fun SettingsActivity.GestureTuningSection() {
                         stringResource(R.string.gesture_key_hold_action_none),
                         stringResource(R.string.gesture_key_hold_action_repeat),
                         stringResource(R.string.gesture_key_hold_action_popover),
-                        stringResource(R.string.gesture_key_hold_action_variants),
                     ),
+                    // A stored "variants" (a former choice of this list) did what "none" does here: a key's
+                    // own variants grid opens whatever this says, so it is shown as "Nothing".
                     selectedIndex = when (keyHoldAction) {
-                        "none" -> 0
+                        "none", "variants" -> 0
                         "repeat" -> 1
                         "popover" -> 2
-                        "variants" -> 3
                         else -> 2
                     },
                     onSelectionChange = { index ->
@@ -154,7 +154,6 @@ internal fun SettingsActivity.GestureTuningSection() {
                             0 -> "none"
                             1 -> "repeat"
                             2 -> "popover"
-                            3 -> "variants"
                             else -> "popover"
                         }
                         subkeyPopoverEnabled = keyHoldAction == "popover"

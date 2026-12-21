@@ -1250,7 +1250,6 @@
     <string name="gesture_key_hold_action_none">Nothing</string>
     <string name="gesture_key_hold_action_repeat">Key repeat</string>
     <string name="gesture_key_hold_action_popover">Subkey popover</string>
-    <string name="gesture_key_hold_action_variants">Variants</string>
     <string name="gesture_subkey_popover_header">Hold for Subkeys</string>
     <string name="gesture_subkey_popover_title">Subkey popover on hold</string>
     <string name="gesture_subkey_popover_desc">Hold a key to show its subkeys around your finger. Slide to one and let go to type it, or let go in the middle to cancel. Pick an empty slot to assign it; rest on a subkey for 3 seconds to edit it. Replaces key repeat on letter keys. While Double Tap to Lock is on, holding Shift, Ctrl, Fn, Alt or Meta shows their subkeys too, instead of locking them.</string>
@@ -3265,6 +3264,7 @@
     <string name="layout_visual_flag_small">Smaller font</string>
     <string name="layout_visual_flag_hidden">Hide the label</string>
     <string name="layout_visual_flag_force_repeat">Repeat while held</string>
+    <string name="layout_visual_hold_default">Default when held</string>
     <string name="layout_visual_flag_force_popover">Open the popup when held</string>
     <string name="layout_visual_add_options">Add label and options…</string>
     <string name="layout_visual_pick_command">Pick a command…</string>

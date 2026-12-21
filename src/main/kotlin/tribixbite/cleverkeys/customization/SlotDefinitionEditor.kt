@@ -83,6 +83,20 @@ class SlotFields(val raw: String?, private val isCommandName: (String) -> Boolea
         return KeyDefinitionText.format(p.copy(flags = KeyDefinitionText.withFlag(p.flags, flag, on)))
     }
 
+    /**
+     * The definition with [flag] switched on and every other flag of [group] switched off, for options
+     * that exclude each other (what a hold does: repeat, or open the popup). A null [flag] switches the
+     * whole group off. Flags outside [group] are left alone.
+     */
+    fun withExclusiveFlag(group: List<String>, flag: String?): String? {
+        if (!canEditFlags) return raw
+        val p = parts ?: KeyDefinitionText.fromText(text) ?: return raw
+        var flags = p.flags
+        for (member in group) flags = KeyDefinitionText.withFlag(flags, member, false)
+        if (flag != null) flags = KeyDefinitionText.withFlag(flags, flag, true)
+        return KeyDefinitionText.format(p.copy(flags = flags))
+    }
+
     /** The definition as a display-only key (shows its text, does nothing) or as an ordinary text key. */
     fun withDisplayOnly(on: Boolean): String? {
         if (!canToggleDisplayOnly) return raw
