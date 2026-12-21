@@ -372,6 +372,36 @@ class KeyValueParserTest {
     }
 
     @Test
+    fun `small flag survives a symbol that differs from the value`() {
+        // One-character value and one-character symbol: neither triggers the automatic
+        // smaller font, so only the explicit flag can.
+        val single = KeyValueParser.parse(":str symbol='A' flags='small':'a'")
+        assertThat(single.hasFlagsAny(KeyValue.FLAG_SMALLER_FONT)).isTrue()
+
+        val multi = KeyValueParser.parse(":str symbol='A' flags='small':'abc'")
+        assertThat(multi.hasFlagsAny(KeyValue.FLAG_SMALLER_FONT)).isTrue()
+    }
+
+    @Test
+    fun `symbol without the small flag keeps the length based default`() {
+        // The explicit flag is only put back when asked for: a one-letter label over a long
+        // value is still drawn at the normal size, a long label still shrinks.
+        val oneLetter = KeyValueParser.parse(":str symbol='A':'abc'")
+        assertThat(oneLetter.hasFlagsAny(KeyValue.FLAG_SMALLER_FONT)).isFalse()
+
+        val longLabel = KeyValueParser.parse(":str symbol='Abc':'a'")
+        assertThat(longLabel.hasFlagsAny(KeyValue.FLAG_SMALLER_FONT)).isTrue()
+    }
+
+    @Test
+    fun `other flags still apply together with a symbol`() {
+        val result = KeyValueParser.parse(":str symbol='A' flags='dim,small':'a'")
+
+        assertThat(result.hasFlagsAny(KeyValue.FLAG_SECONDARY)).isTrue()
+        assertThat(result.hasFlagsAny(KeyValue.FLAG_SMALLER_FONT)).isTrue()
+    }
+
+    @Test
     fun `parse old syntax str with symbol and flags`() {
         val result = KeyValueParser.parse(":str flags='dim' symbol='MyKey':'My text'")
 

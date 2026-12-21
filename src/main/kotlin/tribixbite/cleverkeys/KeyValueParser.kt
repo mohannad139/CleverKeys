@@ -260,7 +260,16 @@ object KeyValueParser {
                     return if (symbol == null) {
                         KeyValue.makeStringKey(payload, flags)
                     } else {
-                        KeyValue.makeStringKey(payload, flags).withSymbol(symbol)
+                        val labeled = KeyValue.makeStringKey(payload, flags).withSymbol(symbol)
+                        // withSymbol drops the smaller-font flag and re-derives it from the symbol's
+                        // length (right for a text-length default), which also discards an explicit
+                        // flags='small'. Put that one back, or the flag does nothing exactly when the
+                        // label differs from the value.
+                        if ((flags and KeyValue.FLAG_SMALLER_FONT) != 0) {
+                            labeled.withFlags(labeled.getFlags() or KeyValue.FLAG_SMALLER_FONT)
+                        } else {
+                            labeled
+                        }
                     }
                 }
 

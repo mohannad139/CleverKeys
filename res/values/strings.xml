@@ -3275,13 +3275,13 @@
     <string name="layout_visual_key_value">Key value</string>
     <string name="layout_visual_key_label">Key label</string>
     <string name="layout_visual_done">Done</string>
-    <string name="layout_visual_reset_slot">Clear this cell</string>
     <string name="layout_visual_help">Help</string>
-    <string name="layout_visual_help_text">Tap a key on the keyboard below to edit it. In the grid, the middle cell is the key itself and the eight around it are its swipe directions: tap a cell, then edit its value, label and options. The buttons beside the trash can are the key\'s long-press variants; each one has its own value, label and options. Tap one to edit it, use the trash can to delete it and the plus button to add one.</string>
+    <string name="layout_visual_help_text">Tap a key on the keyboard below to edit it. In the grid, the middle cell is the key itself and the eight around it are its swipe directions: tap a cell, then edit its value, label and options. The buttons beside the plus are the key\'s long-press variants; each one has its own value, label and options. The trash can clears the picked cell or variant; on the middle cell it deletes the whole key with everything on it, after asking.</string>
+    <string name="layout_visual_delete_key_title">Delete this key?</string>
+    <string name="layout_visual_delete_key_body">The key and everything on it (its swipe values and variants) will be removed from the layout.</string>
     <string name="layout_visual_variant_title">Variant</string>
     <string name="layout_visual_variant_bad_char">A variant cannot contain | or ;</string>
     <string name="layout_visual_variant_add">Add variant</string>
-    <string name="layout_visual_variant_delete">Delete variant</string>
     <string name="layout_visual_new_variant_title">New variant</string>
     <string name="layout_visual_edit_as_text">Edit as text…</string>
     <!-- Text Shortcuts (personal addition): abbreviation -> full text in the suggestion bar -->

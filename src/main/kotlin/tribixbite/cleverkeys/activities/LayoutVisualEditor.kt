@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,7 +90,7 @@ fun LayoutVisualEditor(
                 when {
                     row < 0 -> RowsList(xml, counts, mains, onXmlChange) { rowIndex = it; keyIndex = -1 }
                     key < 0 -> KeysList(xml, row, mains[row], onXmlChange, onBack = { rowIndex = -1 }) { keyIndex = it }
-                    else -> KeyDetail(xml, row, key, onBack = { keyIndex = -1 }, onXmlChange = onXmlChange)
+                    else -> KeyDetail(xml, row, key, keysInRow = counts[row], onBack = { keyIndex = -1 }, onXmlChange = onXmlChange)
                 }
             }
             // The keyboard itself: a tap picks that key, whatever the editing area showed before.
@@ -412,6 +411,8 @@ private fun KeyDetail(
     xml: String,
     row: Int,
     key: Int,
+    /** How many keys the row has: the last one cannot be deleted (delete the row instead). */
+    keysInRow: Int,
     onBack: () -> Unit,
     onXmlChange: (String) -> Unit,
 ) {
@@ -424,6 +425,7 @@ private fun KeyDetail(
     var editingText by remember { mutableStateOf(false) }
     var addingVariant by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    var confirmDeleteKey by remember { mutableStateOf(false) }
     val badNumber = stringResource(R.string.layout_visual_bad_number)
     val badVariantChar = stringResource(R.string.layout_visual_variant_bad_char)
     val directions = remember { SwipeDirection.values().toList() }
@@ -461,6 +463,11 @@ private fun KeyDetail(
     // What the panel edits: the picked variant, else the picked cell of the grid.
     val activeRaw = if (variantActive) variantItems[selectedVariant] else currentValue(slot)
     val fields = SlotFields(activeRaw, ::isCommandName)
+    // The middle cell is the key itself: clearing it means deleting the key and what hangs off it.
+    val isMainKey = !variantActive && selected == CENTER_CELL
+    // FLAG_HIDDEN_LABEL only suppresses the small corner label that a swipe direction draws; the
+    // middle label and the variants popup never read it, so it is not offered for them.
+    val hiddenLabelApplies = !isMainKey && !variantActive
 
     fun problemOf(candidate: String?): String? = when {
         candidate == null -> null
@@ -501,29 +508,25 @@ private fun KeyDetail(
                 SquareButton(onClick = onBack) {
                     Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.layout_visual_done))
                 }
-                SquareButton(onClick = { clearActive() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.layout_visual_reset_slot))
+                // Clears the picked cell or variant; on the middle cell it deletes the whole key (asked first).
+                SquareButton(
+                    enabled = !isMainKey || keysInRow > 1,
+                    onClick = { if (isMainKey) confirmDeleteKey = true else clearActive() },
+                ) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_delete))
                 }
                 SquareButton(onClick = { showHelp = true }) {
                     Text("?", style = MaterialTheme.typography.titleLarge)
                 }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.layout_visual_row_title, row + 1) + " › " +
-                        stringResource(R.string.layout_visual_key_title, key + 1),
-                    style = MaterialTheme.typography.titleMedium,
-                )
             }
 
-            // The key's long-press variants: delete, one independent button each, add.
+            // The key's long-press variants: one independent button each, and add. A picked variant is
+            // deleted with the delete button at the top.
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SquareButton(enabled = variantActive, onClick = { clearActive() }) {
-                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_variant_delete))
-                }
                 Row(
                     modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -582,7 +585,7 @@ private fun KeyDetail(
                         FlagRow(
                             label = stringResource(flagLabelRes(flag)),
                             checked = flag in fields.flags,
-                            enabled = fields.canEditFlags,
+                            enabled = fields.canEditFlags && (flag != "hidden" || hiddenLabelApplies),
                         ) { commitActive(fields.withFlag(flag, it)) }
                     }
                     TextButton(onClick = { editingText = true }) {
@@ -687,6 +690,28 @@ private fun KeyDetail(
             },
             dismissButton = {
                 TextButton(onClick = { addingVariant = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    if (confirmDeleteKey) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteKey = false },
+            title = { Text(stringResource(R.string.layout_visual_delete_key_title)) },
+            text = { Text(stringResource(R.string.layout_visual_delete_key_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDeleteKey = false
+                        tryEdit(onXmlChange) { LayoutSubkeyXml.deleteKey(xml, row, key) }
+                        // The key is gone: back to the row's list of keys.
+                        onBack()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.layout_visual_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteKey = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
