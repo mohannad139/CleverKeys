@@ -1047,6 +1047,9 @@
     <string name="layout_manager_custom_desc">Criar um layout de teclado personalizado usando o formato XML</string>
     <string name="layout_manager_create_custom">Criar layout personalizado</string>
     <string name="layout_manager_editor_title">Editor de layout</string>
+    <string name="layout_manager_unsaved_title">Alterações não salvas</string>
+    <string name="layout_manager_unsaved_body">Há alterações não salvas. Salvar antes de sair?</string>
+    <string name="layout_manager_unsaved_exit">Sair sem salvar</string>
     <string name="layout_manager_xml_label">XML do layout</string>
     <string name="layout_manager_import_xml">Importar XML</string>
     <string name="layout_manager_export_xml">Exportar XML</string>

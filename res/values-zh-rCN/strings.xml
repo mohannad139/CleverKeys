@@ -1010,6 +1010,9 @@
     <string name="layout_manager_custom_desc">使用 XML 格式创建自定义键盘布局</string>
     <string name="layout_manager_drag_desc">拖动以重新排序</string>
     <string name="layout_manager_editor_title">布局编辑器</string>
+    <string name="layout_manager_unsaved_title">未保存的更改</string>
+    <string name="layout_manager_unsaved_body">有尚未保存的更改。退出前要保存吗？</string>
+    <string name="layout_manager_unsaved_exit">不保存并退出</string>
     <string name="layout_manager_export_xml">导出 XML</string>
     <string name="layout_manager_import_xml">导入 XML</string>
     <string name="layout_manager_item_index">布局 %1$d</string>

@@ -1058,6 +1058,9 @@
     <string name="layout_manager_custom_desc">Créer une disposition de clavier personnalisée au format XML</string>
     <string name="layout_manager_create_custom">Créer une disposition personnalisée</string>
     <string name="layout_manager_editor_title">Éditeur de disposition</string>
+    <string name="layout_manager_unsaved_title">Modifications non enregistrées</string>
+    <string name="layout_manager_unsaved_body">Des modifications n’ont pas été enregistrées. Les enregistrer avant de quitter ?</string>
+    <string name="layout_manager_unsaved_exit">Quitter sans enregistrer</string>
     <string name="layout_manager_xml_label">XML de la disposition</string>
     <string name="layout_manager_import_xml">Importer le XML</string>
     <string name="layout_manager_export_xml">Exporter le XML</string>

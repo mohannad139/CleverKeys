@@ -1075,6 +1075,9 @@
     <string name="layout_manager_custom_desc">Creează un aranjament de tastatură personalizat folosind formatul XML</string>
     <string name="layout_manager_create_custom">Creează aranjament personalizat</string>
     <string name="layout_manager_editor_title">Editor de aranjamente</string>
+    <string name="layout_manager_unsaved_title">Modificări nesalvate</string>
+    <string name="layout_manager_unsaved_body">Există modificări nesalvate. Salvați înainte de a ieși?</string>
+    <string name="layout_manager_unsaved_exit">Ieșire fără salvare</string>
     <string name="layout_manager_xml_label">XML-ul aranjamentului</string>
     <string name="layout_manager_import_xml">Importă XML</string>
     <string name="layout_manager_export_xml">Exportă XML</string>

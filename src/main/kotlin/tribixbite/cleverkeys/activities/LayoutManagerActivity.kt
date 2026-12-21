@@ -411,7 +411,6 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
             initialXml = initialXml,
             exportThemeEntry = layoutsWithIds.getOrNull(index)?.layout?.theme,
             exportKeyGeometryEntry = layoutsWithIds.getOrNull(index)?.layout?.keyGeometry,
-            allowRemove = index >= 0,
             onDismiss = { showCustomLayoutDialog = null },
             onSave = { xml ->
                 // Editing the XML (including renaming it) keeps the entry's language binding
@@ -436,13 +435,6 @@ fun LayoutManagerScreen(onBack: () -> Unit) {
                     layoutsWithIds = layoutsWithIds + LayoutWithId(layout = customLayout)
                 }
                 saveLayouts(prefs, getLayoutsForSaving())
-                showCustomLayoutDialog = null
-            },
-            onRemove = {
-                if (index >= 0 && layoutsWithIds.size > 1) {
-                    layoutsWithIds = layoutsWithIds.toMutableList().apply { removeAt(index) }
-                    saveLayouts(prefs, getLayoutsForSaving())
-                }
                 showCustomLayoutDialog = null
             }
         )
@@ -1127,10 +1119,9 @@ fun CustomLayoutEditorScreen(
     /** The entry's stored theme binding choice, written onto the root of an exported XML. */
     exportThemeEntry: String?,
     exportKeyGeometryEntry: Map<KeyGeometryField, LayoutKeyGeometry.Choice>? = null,
-    allowRemove: Boolean,
+    /** Leave the editor without saving (also what the system Back does once the user confirmed). */
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-    onRemove: () -> Unit
+    onSave: (String) -> Unit
 ) {
     // Review 2026-11-14 M22: the open edit, the export toggle and a pending export live in the
     // saved state — a rotation lost the XML being edited, and an export whose file picker came
@@ -1236,8 +1227,17 @@ fun CustomLayoutEditorScreen(
     }
 
     // The editor is a full-screen page drawn over the layout list. System Back and the top-bar
-    // arrow both leave without saving, exactly what the old dialog's Cancel did.
-    BackHandler(onBack = onDismiss)
+    // arrow leave it; with edits that were not saved they first ask what to do with them.
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val canSave = validationError == null && xmlText.isNotBlank()
+    fun requestLeave() {
+        if (xmlText != initialXml) {
+            confirmLeave = true
+        } else {
+            onDismiss()
+        }
+    }
+    BackHandler(onBack = { requestLeave() })
 
     Surface(
         modifier = Modifier
@@ -1251,7 +1251,7 @@ fun CustomLayoutEditorScreen(
                 TopAppBar(
                     title = { Text(stringResource(R.string.layout_manager_editor_title)) },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) {
+                        IconButton(onClick = { requestLeave() }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(R.string.common_back)
@@ -1274,7 +1274,7 @@ fun CustomLayoutEditorScreen(
                         )
                         TextButton(
                             onClick = { onSave(xmlText) },
-                            enabled = validationError == null && xmlText.isNotBlank()
+                            enabled = canSave
                         ) {
                             Text(stringResource(R.string.common_save))
                         }
@@ -1374,21 +1374,44 @@ fun CustomLayoutEditorScreen(
                     }
 
                 }
+            }
+        }
+    }
 
-                // Remove (only when editing an existing layout). Save and Cancel are in the top bar.
-                if (allowRemove) {
+    if (confirmLeave) {
+        // Cancel stays in the editor; the other two leave it. Stacked rather than in a row so
+        // the longest label cannot push a button off a narrow screen.
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.layout_manager_unsaved_title)) },
+            text = { Text(stringResource(R.string.layout_manager_unsaved_body)) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { confirmLeave = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
                     TextButton(
-                        onClick = onRemove,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
+                        onClick = {
+                            confirmLeave = false
+                            onDismiss()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
-                        Text(stringResource(R.string.common_remove))
+                        Text(stringResource(R.string.layout_manager_unsaved_exit))
+                    }
+                    // Same condition as the top bar's Save: a layout with errors cannot be saved.
+                    TextButton(
+                        enabled = canSave,
+                        onClick = {
+                            confirmLeave = false
+                            onSave(xmlText)
+                        }
+                    ) {
+                        Text(stringResource(R.string.common_save))
                     }
                 }
             }
-        }
+        )
     }
 }
 

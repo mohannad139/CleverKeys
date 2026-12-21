@@ -1424,6 +1424,9 @@
     <string name="layout_manager_custom_desc">Create a custom keyboard layout using XML format</string>
     <string name="layout_manager_create_custom">Create Custom Layout</string>
     <string name="layout_manager_editor_title">Layout Editor</string>
+    <string name="layout_manager_unsaved_title">Unsaved changes</string>
+    <string name="layout_manager_unsaved_body">You have changes that are not saved. Save them before leaving?</string>
+    <string name="layout_manager_unsaved_exit">Exit without saving</string>
     <string name="layout_manager_xml_label">Layout XML</string>
     <string name="layout_manager_import_xml">Import XML</string>
     <string name="layout_manager_export_xml">Export XML</string>

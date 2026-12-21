@@ -1055,6 +1055,9 @@
     <string name="layout_manager_custom_desc">Buat tata letak keyboard kustom menggunakan format XML</string>
     <string name="layout_manager_create_custom">Buat Tata Letak Kustom</string>
     <string name="layout_manager_editor_title">Editor Tata Letak</string>
+    <string name="layout_manager_unsaved_title">Perubahan belum disimpan</string>
+    <string name="layout_manager_unsaved_body">Ada perubahan yang belum disimpan. Simpan sebelum keluar?</string>
+    <string name="layout_manager_unsaved_exit">Keluar tanpa menyimpan</string>
     <string name="layout_manager_xml_label">XML Tata Letak</string>
     <string name="layout_manager_import_xml">Impor XML</string>
     <string name="layout_manager_export_xml">Ekspor XML</string>

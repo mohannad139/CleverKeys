@@ -1042,6 +1042,9 @@
     <string name="layout_manager_custom_desc">XML 形式でカスタムキーボードレイアウトを作成</string>
     <string name="layout_manager_create_custom">カスタムレイアウトを作成</string>
     <string name="layout_manager_editor_title">レイアウトエディター</string>
+    <string name="layout_manager_unsaved_title">未保存の変更</string>
+    <string name="layout_manager_unsaved_body">保存されていない変更があります。終了する前に保存しますか？</string>
+    <string name="layout_manager_unsaved_exit">保存せずに終了</string>
     <string name="layout_manager_xml_label">レイアウト XML</string>
     <string name="layout_manager_import_xml">XML をインポート</string>
     <string name="layout_manager_export_xml">XML をエクスポート</string>

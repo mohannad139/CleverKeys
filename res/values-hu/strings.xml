@@ -1051,6 +1051,9 @@
     <string name="layout_manager_custom_desc">Egyéni billentyűzetkiosztás létrehozása XML formátumban</string>
     <string name="layout_manager_create_custom">Egyéni kiosztás létrehozása</string>
     <string name="layout_manager_editor_title">Kiosztásszerkesztő</string>
+    <string name="layout_manager_unsaved_title">Nem mentett módosítások</string>
+    <string name="layout_manager_unsaved_body">Vannak nem mentett módosítások. Menti őket kilépés előtt?</string>
+    <string name="layout_manager_unsaved_exit">Kilépés mentés nélkül</string>
     <string name="layout_manager_xml_label">Kiosztás XML</string>
     <string name="layout_manager_import_xml">XML importálása</string>
     <string name="layout_manager_export_xml">XML exportálása</string>

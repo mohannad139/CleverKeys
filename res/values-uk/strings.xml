@@ -1029,6 +1029,9 @@
     <string name="layout_manager_custom_desc">Створити власний макет клавіатури у форматі XML</string>
     <string name="layout_manager_drag_desc">Перетягніть, щоб змінити порядок</string>
     <string name="layout_manager_editor_title">Редактор макетів</string>
+    <string name="layout_manager_unsaved_title">Незбережені зміни</string>
+    <string name="layout_manager_unsaved_body">Є незбережені зміни. Зберегти їх перед виходом?</string>
+    <string name="layout_manager_unsaved_exit">Вийти без збереження</string>
     <string name="layout_manager_export_xml">Експорт XML</string>
     <string name="layout_manager_import_xml">Імпорт XML</string>
     <string name="layout_manager_item_index">Макет %1$d</string>

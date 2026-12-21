@@ -1059,6 +1059,9 @@
     <string name="layout_manager_custom_desc">Utwórz własny układ klawiatury w formacie XML</string>
     <string name="layout_manager_create_custom">Utwórz własny układ</string>
     <string name="layout_manager_editor_title">Edytor układu</string>
+    <string name="layout_manager_unsaved_title">Niezapisane zmiany</string>
+    <string name="layout_manager_unsaved_body">Są niezapisane zmiany. Zapisać je przed wyjściem?</string>
+    <string name="layout_manager_unsaved_exit">Wyjdź bez zapisywania</string>
     <string name="layout_manager_xml_label">XML układu</string>
     <string name="layout_manager_import_xml">Importuj XML</string>
     <string name="layout_manager_export_xml">Eksportuj XML</string>
