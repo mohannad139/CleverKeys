@@ -3289,6 +3289,7 @@
     <string name="layout_visual_variant_add">Add variant</string>
     <string name="layout_visual_new_variant_title">New variant</string>
     <string name="layout_visual_edit_as_text">Edit as text…</string>
+    <string name="layout_visual_pick_key">Select a key to edit</string>
     <!-- Text Shortcuts (personal addition): abbreviation -> full text in the suggestion bar -->
     <string name="text_shortcuts_title">Text Shortcuts</string>
     <string name="text_shortcuts_desc">Type an abbreviation, get the full text as a suggestion</string>

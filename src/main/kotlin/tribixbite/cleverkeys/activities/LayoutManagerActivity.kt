@@ -24,12 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.burnoutcrew.reorderable.*
@@ -1307,18 +1311,25 @@ fun CustomLayoutEditorScreen(
                         )
                     }
                 } else {
-                    // XML Editor
-                    OutlinedTextField(
-                        value = xmlText,
-                        onValueChange = { xmlText = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        label = { Text(stringResource(R.string.layout_manager_xml_label)) },
-                        isError = validationError != null,
-                        supportingText = validationError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } }
-                    )
+                    // XML Editor. XML is code: it reads left to right in every UI language, so the field
+                    // (text, label and message) keeps that direction even under an RTL locale.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        OutlinedTextField(
+                            value = xmlText,
+                            onValueChange = { xmlText = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            textStyle = LocalTextStyle.current.copy(
+                                textAlign = TextAlign.Left,
+                                textDirection = TextDirection.Ltr,
+                            ),
+                            label = { Text(stringResource(R.string.layout_manager_xml_label)) },
+                            isError = validationError != null,
+                            supportingText = validationError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } }
+                        )
+                    }
                 }
 
                 // Import and export work on the XML text, so they belong to the XML editor only.

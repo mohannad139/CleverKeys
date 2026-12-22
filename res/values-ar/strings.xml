@@ -3195,6 +3195,7 @@
     <string name="layout_visual_variant_add">إضافة متغير</string>
     <string name="layout_visual_new_variant_title">متغير جديد</string>
     <string name="layout_visual_edit_as_text">التعديل كنص…</string>
+    <string name="layout_visual_pick_key">اختر مفتاحا لتعديله</string>
     <string name="text_shortcuts_title">اختصارات النص</string>
     <string name="text_shortcuts_desc">اكتب اختصارا لتحصل على النص الكامل كاقتراح</string>
     <string name="text_shortcuts_intro">عندما تكتب اختصارا كاملا، يظهر نصه الكامل أولا في شريط الاقتراحات. انقر عليه لاستبدال الاختصار. يجب أن تكون اقتراحات الكلمات مفعّلة.</string>
