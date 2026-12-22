@@ -244,7 +244,7 @@ class TranslationFormatParityTest {
     }
 
     @Test fun everyLocaleHasExactlyTheTranslatableResources() {
-        assertEquals("expected 21 locale directories", 21, locales.size)
+        assertEquals("expected 22 locale directories", 22, locales.size)
         report("coverage defect(s)", locales.mapValues { (_, l) -> Rules.coverage(base, l) })
     }
 

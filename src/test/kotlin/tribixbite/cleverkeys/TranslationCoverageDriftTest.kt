@@ -125,7 +125,7 @@ class TranslationCoverageDriftTest {
     }
 
     @Test fun newSwipeCopyExistsInEverySupportedLocale() {
-        assertEquals("expected all 21 locale directories", 21, localeDirs.size)
+        assertEquals("expected all 22 locale directories", 22, localeDirs.size)
         for (dir in localeDirs) {
             val entries = parse(File(dir, "strings.xml"))
             for (name in required) {

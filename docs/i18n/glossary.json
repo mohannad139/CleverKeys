@@ -107,6 +107,35 @@
     }
   },
   "locales": {
+    "ar": {
+      "matchAnywhere": true,
+      "terms": {
+        "swipe": {
+          "allowed": ["سحب"],
+          "forbidden": ["سوايب"]
+        },
+        "dictionary": {
+          "allowed": ["قاموس", "قواميس"],
+          "forbidden": ["دكشنري"]
+        },
+        "suggestion": {
+          "allowed": ["اقتراح"]
+        },
+        "learn": {
+          "allowed": ["تعلم", "تعلَّم"]
+        },
+        "clipboard": {
+          "allowed": ["حافظة"],
+          "forbidden": ["كليب"]
+        },
+        "layout": {
+          "allowed": ["تخطيط"]
+        },
+        "gesture": {
+          "allowed": ["إيماء"]
+        }
+      }
+    },
     "cs": {
       "terms": {
         "swipe": {

@@ -1,6 +1,6 @@
 # Translating CleverKeys
 
-CleverKeys' menus, settings and messages are translated into 21 languages. Almost all of that
+CleverKeys' menus, settings and messages are translated into 22 languages. Almost all of that
 text was written by a machine translator and then checked by AI models, not by people who speak
 the language. It is probably understandable, but some of it will read wrong to a native speaker:
 the wrong word for a phone feature, a stiff phrase, a sentence that is too long for its button.
@@ -10,6 +10,7 @@ If you speak one of these languages well, you can fix that. You do not need to b
 
 | Language | Code | Review sheets | Strings file |
 |---|---|---|---|
+| Arabic | `ar` | none yet | [strings.xml](res/values-ar/strings.xml) |
 | Chinese (Simplified) | `zh-rCN` | [sheets](docs/i18n/review/2026-11/zh-rCN/) | [strings.xml](res/values-zh-rCN/strings.xml) |
 | Czech | `cs` | [sheets](docs/i18n/review/2026-11/cs/) | [strings.xml](res/values-cs/strings.xml) |
 | Dutch | `nl` | [sheets](docs/i18n/review/2026-11/nl/) | [strings.xml](res/values-nl/strings.xml) |

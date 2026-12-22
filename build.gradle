@@ -216,7 +216,7 @@ ext.abiCodes = ['armeabi-v7a': 1, 'arm64-v8a': 2, 'x86_64': 3]
 // resource framework does no id<->in fallback. Raising targetSdk past 34 means adding a
 // res/values-id directory (and its entry here), not renaming this one.
 ext.shippedLocales = [
-  'cs', 'de', 'es', 'fa', 'fil', 'fr', 'hu', 'in', 'it', 'ja', 'ko',
+  'ar', 'cs', 'de', 'es', 'fa', 'fil', 'fr', 'hu', 'in', 'it', 'ja', 'ko',
   'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'tr', 'uk', 'vi', 'zh-rCN',
 ]
 

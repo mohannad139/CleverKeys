@@ -27,7 +27,7 @@ class LocaleConfigTest {
 
     /** `ext.shippedLocales` in build.gradle, as BCP-47 tags, plus the unqualified en-US. */
     private val shipped = listOf(
-        "en-US", "cs", "de", "es", "fa", "fil", "fr", "hu", "in", "it", "ja", "ko",
+        "en-US", "ar", "cs", "de", "es", "fa", "fil", "fr", "hu", "in", "it", "ja", "ko",
         "lv", "nl", "pl", "pt", "ro", "ru", "tr", "uk", "vi", "zh-CN",
     )
 

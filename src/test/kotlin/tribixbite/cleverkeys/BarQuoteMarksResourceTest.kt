@@ -19,7 +19,7 @@ class BarQuoteMarksResourceTest {
 
     /** Locale → (open, close), as stored in strings.xml (` ` escapes intact). */
     private val expected = mapOf(
-        "en" to ("“" to "”"), "cs" to ("„" to "“"), "de" to ("„" to "“"), "es" to ("«" to "»"),
+        "en" to ("“" to "”"), "ar" to ("”" to "“"), "cs" to ("„" to "“"), "de" to ("„" to "“"), "es" to ("«" to "»"),
         "fa" to ("«" to "»"), "fil" to ("“" to "”"), "fr" to ("«\\u00A0" to "\\u00A0»"),
         "hu" to ("„" to "”"), "in" to ("“" to "”"), "it" to ("«" to "»"), "ja" to ("「" to "」"),
         "ko" to ("“" to "”"), "lv" to ("“" to "”"), "nl" to ("‘" to "’"), "pl" to ("„" to "”"),
