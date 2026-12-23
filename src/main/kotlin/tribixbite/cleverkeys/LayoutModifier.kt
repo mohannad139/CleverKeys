@@ -148,6 +148,25 @@ object LayoutModifier {
         return newKw
     }
 
+    /** The rows [modify_layout] adds around a layout: the number row above ([top]), the bottom row below ([bottom]). */
+    class AddedRows(val top: KeyboardData.Row?, val bottom: KeyboardData.Row?)
+
+    /**
+     * The rows the keyboard adds around [kw], by the rules [modify_layout] applies: the number row when
+     * the settings add one, no numpad replaces it and the layout has none of its own
+     * (`embedded_number_row`); the standard bottom row when the layout asks for it (`bottom_row`).
+     * For the layout editor's preview, which shows them next to the layout's own rows; unlike
+     * [modify_layout] it leaves the layout's own keys alone.
+     */
+    fun addedRows(kw: KeyboardData): AddedRows {
+        val top = if (!globalConfig.show_numpad && globalConfig.add_number_row && !kw.embedded_number_row) {
+            modify_number_row(if (globalConfig.number_row_symbols) number_row_symbols else number_row_no_symbols, kw)
+        } else {
+            null
+        }
+        return AddedRows(top, if (kw.bottom_row) bottom_row else null)
+    }
+
     /**
      * KeyValues that HAVE an Extra Keys checkbox — the population [paneLocKeyStripped]
      * may strip on the numpad-family panes. Built once from the same registry the

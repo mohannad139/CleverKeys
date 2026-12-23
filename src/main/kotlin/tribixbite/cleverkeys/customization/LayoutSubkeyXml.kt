@@ -83,12 +83,54 @@ object LayoutSubkeyXml {
     fun keyAttributes(xml: String, rowIndex: Int, keyIndex: Int): Map<String, String> {
         val tag = structure(xml).keys.getOrNull(rowIndex)?.getOrNull(keyIndex)
             ?: throw IllegalArgumentException("No key $keyIndex in row $rowIndex")
+        return attributesOf(xml.substring(tag.start, tag.end))
+    }
+
+    /** Every attribute in start-tag text [tag], in document order, values decoded. */
+    private fun attributesOf(tag: String): Map<String, String> {
         val result = LinkedHashMap<String, String>()
         val attribute = Regex("""\s([A-Za-z_][\w:.\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
-        for (m in attribute.findAll(xml.substring(tag.start, tag.end))) {
+        for (m in attribute.findAll(tag)) {
             result[m.groupValues[1]] = unescape(m.groups[2]?.value ?: m.groups[3]?.value ?: "")
         }
         return result
+    }
+
+    /**
+     * Every attribute of `<row>` [rowIndex] (`height`, `shift` …) in document order, values decoded.
+     *
+     * @throws IllegalArgumentException when the XML has no such row.
+     */
+    fun rowAttributes(xml: String, rowIndex: Int): Map<String, String> {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        return attributesOf(xml.substring(row.span.start, row.startTagEnd))
+    }
+
+    /**
+     * [xml] with attribute [name] of `<row>` [rowIndex] set to [value], or removed when null. Like the
+     * key edits, only that start tag changes, so comments and formatting survive.
+     *
+     * @throws IllegalArgumentException when the XML has no such row.
+     */
+    fun setRowAttribute(xml: String, rowIndex: Int, name: String, value: String?): String {
+        val row = rowSpans(xml).getOrNull(rowIndex) ?: throw IllegalArgumentException("No row $rowIndex")
+        val text = withoutAttribute(xml.substring(row.span.start, row.startTagEnd), name)
+        return xml.substring(0, row.span.start) + (if (value != null) withAttribute(text, name, value) else text) +
+            xml.substring(row.startTagEnd)
+    }
+
+    /** Every attribute of the root `<keyboard>` element (`bottom_row`, `script`, `width` …), values decoded. */
+    fun keyboardAttributes(xml: String): Map<String, String> {
+        val root = structure(xml).root ?: throw IllegalArgumentException("No root element")
+        return attributesOf(xml.substring(root.start, root.end))
+    }
+
+    /** [xml] with attribute [name] of the root `<keyboard>` element set to [value], or removed when null. */
+    fun setKeyboardAttribute(xml: String, name: String, value: String?): String {
+        val root = structure(xml).root ?: throw IllegalArgumentException("No root element")
+        val text = withoutAttribute(xml.substring(root.start, root.end), name)
+        return xml.substring(0, root.start) + (if (value != null) withAttribute(text, name, value) else text) +
+            xml.substring(root.end)
     }
 
     /** Number of `<row>` children of the root of [xml]. */

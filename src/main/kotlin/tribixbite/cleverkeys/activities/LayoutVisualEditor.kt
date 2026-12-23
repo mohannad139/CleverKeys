@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -105,7 +106,7 @@ fun LayoutVisualEditor(
                         onXmlChange = onXmlChange,
                     )
                 } else {
-                    PickKeyHint()
+                    BoardProperties(xml, onXmlChange)
                 }
             }
             // The keyboard itself: a tap picks that key, whatever the editing area showed before.
@@ -135,6 +136,12 @@ fun LayoutVisualEditor(
                 },
                 maxHeight = 260.dp,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                // The number row and bottom row come from the keyboard's own settings, shown here.
+                onAddedRowTapped = {
+                    rowIndex = -1
+                    keyIndex = -1
+                    swapping = false
+                },
             )
         }
     }
@@ -143,15 +150,119 @@ fun LayoutVisualEditor(
 /** Shown in the editing area while no key is picked: the keyboard below is where keys are picked. */
 @Composable
 private fun PickKeyHint() {
-    Box(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        contentAlignment = Alignment.Center,
+    Text(
+        text = stringResource(R.string.layout_visual_pick_key),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+    )
+}
+
+/**
+ * The keyboard's own settings, shown while no key is picked (the root `<keyboard>` attributes):
+ * whether it gets the bottom row and the number row, its numpad height, language keys, width and
+ * scripts. A switch that is at its default removes the attribute rather than spelling it out. The rows
+ * the first two add are shown (dimmed) in the preview below.
+ */
+@Composable
+private fun BoardProperties(xml: String, onXmlChange: (String) -> Unit) {
+    val attrs = remember(xml) { runCatching { LayoutSubkeyXml.keyboardAttributes(xml) }.getOrDefault(emptyMap()) }
+    val badNumber = stringResource(R.string.layout_visual_bad_number)
+    val badText = stringResource(R.string.layout_visual_bad_text)
+
+    fun flag(name: String, default: Boolean): Boolean = attrs[name]?.let { it == "true" } ?: default
+
+    fun setFlag(name: String, value: Boolean, default: Boolean) {
+        tryEdit(onXmlChange) {
+            LayoutSubkeyXml.setKeyboardAttribute(xml, name, if (value == default) null else value.toString())
+        }
+    }
+
+    fun setText(name: String, value: String?) {
+        tryEdit(onXmlChange) { LayoutSubkeyXml.setKeyboardAttribute(xml, name, value) }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        PickKeyHint()
+        SwitchRow(
+            label = stringResource(R.string.layout_visual_board_bottom_row),
+            hint = stringResource(R.string.layout_visual_board_bottom_row_hint),
+            checked = flag("bottom_row", true),
+        ) { setFlag("bottom_row", it, true) }
+        // The attribute says the layout HAS its own number row, so the keyboard adds none: shown inverted.
+        SwitchRow(
+            label = stringResource(R.string.layout_visual_board_number_row),
+            hint = stringResource(R.string.layout_visual_board_number_row_hint),
+            checked = !flag("embedded_number_row", false),
+        ) { setFlag("embedded_number_row", !it, false) }
+        SwitchRow(
+            label = stringResource(R.string.layout_visual_board_numpad_height),
+            hint = stringResource(R.string.layout_visual_board_numpad_height_hint),
+            checked = flag("numpad_height", false),
+        ) { setFlag("numpad_height", it, false) }
+        SwitchRow(
+            label = stringResource(R.string.layout_visual_board_locale_keys),
+            hint = stringResource(R.string.layout_visual_board_locale_keys_hint),
+            checked = flag("locale_extra_keys", true),
+        ) { setFlag("locale_extra_keys", it, true) }
+        AttributeRow(
+            label = stringResource(R.string.layout_visual_board_width),
+            value = attrs["width"],
+            validate = { if ((it.toFloatOrNull() ?: 0f) > 0f) null else badNumber },
+        ) { setText("width", it) }
+        // A script must not be empty; clearing the field removes the attribute instead.
+        AttributeRow(
+            label = stringResource(R.string.layout_visual_board_script),
+            value = attrs["script"],
+            validate = { if (it.isBlank()) badText else null },
+        ) { setText("script", it?.trim()) }
+        AttributeRow(
+            label = stringResource(R.string.layout_visual_board_numpad_script),
+            value = attrs["numpad_script"],
+            validate = { if (it.isBlank()) badText else null },
+        ) { setText("numpad_script", it?.trim()) }
+    }
+}
+
+/** A switch with a label and a line saying what it does; the whole row toggles it. */
+@Composable
+private fun SwitchRow(label: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.layout_visual_pick_key),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * A row for one XML attribute edited as text: it shows the value (or "not set") and a tap opens a small
+ * dialog. [validate] gives the message for a value that cannot be stored; Clear removes the attribute.
+ */
+@Composable
+private fun AttributeRow(label: String, value: String?, validate: (String) -> String?, onSave: (String?) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    SlotRow(label, value, describe = false) { editing = true }
+    if (editing) {
+        ValueEditDialog(
+            title = label,
+            initial = value.orEmpty(),
+            problemOf = validate,
+            describe = false,
+            onDismiss = { editing = false },
+            onSave = {
+                editing = false
+                onSave(it)
+            },
         )
     }
 }
@@ -238,6 +349,7 @@ private fun KeyDetail(
     // The variants take the place of the nine cells while this is on.
     var showVariants by rememberSaveable(row, key) { mutableStateOf(false) }
     val badNumber = stringResource(R.string.layout_visual_bad_number)
+    val badNumberOrZero = stringResource(R.string.layout_visual_bad_number_zero)
     val badVariantChar = stringResource(R.string.layout_visual_variant_bad_char)
     val directions = remember { SwipeDirection.values().toList() }
 
@@ -268,6 +380,10 @@ private fun KeyDetail(
     fun fieldsOf(slot: Slot) = SlotFields(currentValue(slot), ::isCommandName)
 
     val variantsAlign = VariantsAlign.parse(attrs["variants_align"])
+    // The key's row has its own height and spacing, edited from any of its keys.
+    val rowAttrs = remember(xml, row) {
+        runCatching { LayoutSubkeyXml.rowAttributes(xml, row) }.getOrDefault(emptyMap())
+    }
 
     fun setVariantsAlign(option: VariantsAlign) {
         // Centered is what no attribute means, so choosing it removes the attribute.
@@ -534,7 +650,23 @@ private fun KeyDetail(
             }
 
             SlotRow(stringResource(R.string.layout_visual_slot_width), currentValue(Slot.Width)) { editingWidth = true }
-            val handled = setOf("c", "key0", "width", "variants", "variants_align") +
+            // Empty space before this key, in key widths; and the row's height and the space above it.
+            AttributeRow(
+                label = stringResource(R.string.layout_visual_key_shift),
+                value = attrs["shift"],
+                validate = { if ((it.toFloatOrNull() ?: -1f) >= 0f) null else badNumberOrZero },
+            ) { v -> tryEdit(onXmlChange) { LayoutSubkeyXml.setKeyAttribute(xml, row, key, "shift", v) } }
+            AttributeRow(
+                label = stringResource(R.string.layout_visual_row_height),
+                value = rowAttrs["height"],
+                validate = { if ((it.toFloatOrNull() ?: 0f) > 0f) null else badNumber },
+            ) { v -> tryEdit(onXmlChange) { LayoutSubkeyXml.setRowAttribute(xml, row, "height", v) } }
+            AttributeRow(
+                label = stringResource(R.string.layout_visual_row_shift),
+                value = rowAttrs["shift"],
+                validate = { if ((it.toFloatOrNull() ?: -1f) >= 0f) null else badNumberOrZero },
+            ) { v -> tryEdit(onXmlChange) { LayoutSubkeyXml.setRowAttribute(xml, row, "shift", v) } }
+            val handled = setOf("c", "key0", "width", "shift", "variants", "variants_align") +
                 directions.flatMap { listOf(LayoutSubkeyXml.shortAttribute(it), LayoutSubkeyXml.numberedAttribute(it)) }
             val others = attrs.filterKeys { it !in handled }
             if (others.isNotEmpty()) {

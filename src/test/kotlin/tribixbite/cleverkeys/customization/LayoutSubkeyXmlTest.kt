@@ -182,6 +182,28 @@ class LayoutSubkeyXmlTest {
     }
 
     @Test
+    fun rowAndKeyboardAttributesAreEditedInTheirOwnTagsOnly() {
+        val h = LayoutSubkeyXml.setRowAttribute(grid, 1, "height", "1.5")
+        assertThat(LayoutSubkeyXml.rowAttributes(h, 1)["height"]).isEqualTo("1.5")
+        assertThat(LayoutSubkeyXml.rowAttributes(h, 0)).doesNotContainKey("height")
+        assertThat(mains(h)).isEqualTo(mains(grid))
+        assertThat(h).contains("<!-- between -->")
+
+        // Setting it again replaces it; null removes it.
+        val again = LayoutSubkeyXml.setRowAttribute(h, 1, "height", "2")
+        assertThat(LayoutSubkeyXml.rowAttributes(again, 1)["height"]).isEqualTo("2")
+        val removed = LayoutSubkeyXml.setRowAttribute(again, 1, "height", null)
+        assertThat(LayoutSubkeyXml.rowAttributes(removed, 1)).doesNotContainKey("height")
+        assertThrows(IllegalArgumentException::class.java) { LayoutSubkeyXml.setRowAttribute(grid, 9, "height", "1") }
+
+        val kb = LayoutSubkeyXml.setKeyboardAttribute(grid, "bottom_row", "false")
+        assertThat(LayoutSubkeyXml.keyboardAttributes(kb)["bottom_row"]).isEqualTo("false")
+        assertThat(mains(kb)).isEqualTo(mains(grid))
+        val kbRemoved = LayoutSubkeyXml.setKeyboardAttribute(kb, "bottom_row", null)
+        assertThat(LayoutSubkeyXml.keyboardAttributes(kbRemoved)).doesNotContainKey("bottom_row")
+    }
+
+    @Test
     fun swappingKeysTradesTheWholeElementsEvenAcrossRows() {
         // b (width 2) goes to the second row, d comes to its place; each carries its own attributes.
         val across = LayoutSubkeyXml.swapKeys(grid, 0, 1, 1, 0)

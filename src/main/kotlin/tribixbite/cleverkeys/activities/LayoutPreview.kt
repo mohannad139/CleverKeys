@@ -36,8 +36,9 @@ import tribixbite.cleverkeys.customization.LayoutSubkeyXml
  *   extra keys added, like `LayoutModifier.modify_layout`);
  * - [Row]: one row of the layout on its own;
  * - [Key]: one key on its own, large, with all its sublabels;
- * - [Editable]: the layout exactly as the XML defines it, with none of the rows or keys the real
- *   keyboard adds, so every key drawn is a key of the XML (what [EditableLayoutPreview] needs).
+ * - [Editable]: the layout's own rows and keys exactly as the XML defines them, plus the number row
+ *   and bottom row the keyboard adds around them (dimmed, see [LayoutModifier.addedRows]); every key
+ *   in the layout's own rows is a key of the XML (what [EditableLayoutPreview] needs).
  */
 sealed interface PreviewTarget {
     object Board : PreviewTarget
@@ -53,7 +54,15 @@ sealed interface PreviewTarget {
 class LoneKeyCrop(val keyUnits: Float, val keyboardUnits: Float)
 
 /** What [LayoutPreviewView] shows: the keyboard, the part of it to keep, and how far it may enlarge it. */
-private class PreviewSpec(val keyboard: KeyboardData, val crop: LoneKeyCrop?, val maxScale: Float)
+private class PreviewSpec(
+    val keyboard: KeyboardData,
+    val crop: LoneKeyCrop?,
+    val maxScale: Float,
+    /** Rows the keyboard adds above the layout's own (0 or 1: the number row); they are not in the XML. */
+    val addedAbove: Int = 0,
+    /** How many rows the layout's own XML has; the ones after them are the bottom row. -1 = all of them. */
+    val ownRows: Int = -1,
+)
 
 /** A preview of [xml] for [target], drawn by the real keyboard renderer in the user's own theme. */
 @Composable
@@ -83,8 +92,10 @@ fun LayoutPreview(xml: String, target: PreviewTarget, maxHeight: Dp, modifier: M
 
 /**
  * The whole keyboard of [xml] as the editor's key picker: tapping a key reports its (row, key) in the
- * XML through [onKeyTapped], and the [selected] key is outlined. Unlike [LayoutPreview] it shows the
- * layout as written (see [PreviewTarget.Editable]), so what is drawn and what the XML holds agree.
+ * XML through [onKeyTapped], and the [selected] key is outlined. The layout's own keys are shown as
+ * written, so what is drawn and what the XML holds agree; the rows the keyboard adds around it (the
+ * number row, the bottom row) are drawn dimmed and a tap on one calls [onAddedRowTapped] instead
+ * (see [PreviewTarget.Editable]).
  */
 @Composable
 fun EditableLayoutPreview(
@@ -93,6 +104,8 @@ fun EditableLayoutPreview(
     onKeyTapped: (row: Int, key: Int) -> Unit,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
+    /** A tap on a row the keyboard adds (number row, bottom row), which has no key in the XML. */
+    onAddedRowTapped: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val built = remember(xml) { runCatching { buildPreviewSpec(context, xml, PreviewTarget.Editable) } }
@@ -102,8 +115,14 @@ fun EditableLayoutPreview(
             AndroidView(
                 factory = { ctx -> LayoutPreviewView(ctx) },
                 update = { view ->
-                    view.onKeyTapped = onKeyTapped
-                    view.selectedKey = selected
+                    val own = if (spec.ownRows < 0) spec.keyboard.rows.size else spec.ownRows
+                    // The view reports rows of the shown keyboard; the XML's rows start after the added ones.
+                    view.onKeyTapped = { row, key ->
+                        val xmlRow = row - spec.addedAbove
+                        if (xmlRow in 0 until own) onKeyTapped(xmlRow, key) else onAddedRowTapped()
+                    }
+                    view.selectedKey = selected?.let { (row, key) -> (row + spec.addedAbove) to key }
+                    view.dimmedRows = spec.keyboard.rows.indices.filter { it < spec.addedAbove || it >= spec.addedAbove + own }.toSet()
                     view.show(spec.keyboard, spec.crop, spec.maxScale)
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
@@ -133,7 +152,19 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
         }
         PreviewTarget.Editable -> {
             LayoutPreviewView.ensureRendererData(context)
-            PreviewSpec(KeyboardData.load_string_exn(xml), null, 1f)
+            val layout = KeyboardData.load_string_exn(xml)
+            // The rows the keyboard adds around the layout (the number row above, the bottom row below)
+            // are shown too, so the preview is what is typed on. They are not in the XML, so they are
+            // dimmed and not editable; the layout's own keys are shown as written.
+            val added = try {
+                LayoutModifier.addedRows(layout)
+            } catch (e: RuntimeException) {
+                LayoutModifier.AddedRows(null, null)
+            }
+            var shown = layout
+            added.top?.let { shown = shown.insert_row(it, 0) }
+            added.bottom?.let { shown = shown.insert_row(it, shown.rows.size) }
+            PreviewSpec(shown, null, 1f, addedAbove = if (added.top != null) 1 else 0, ownRows = layout.rows.size)
         }
         is PreviewTarget.Row ->
             PreviewSpec(KeyboardData.load_string_exn(LayoutSubkeyXml.rowPreviewXml(xml, target.row)), null, 1f)
@@ -188,6 +219,17 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
             }
         }
 
+    /** Rows (indices into the shown layout) drawn dimmed: the ones the keyboard adds, which the XML does not hold. */
+    var dimmedRows: Set<Int> = emptySet()
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private val dimPaint = Paint().apply { color = 0x66808080 }
+
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
     private var downY = 0f
@@ -231,6 +273,7 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         canvas.save()
         canvas.clipRect(0, 0, width, height)
         super.dispatchDraw(canvas)
+        for (row in dimmedRows) rowBounds(row)?.let { canvas.drawRect(it, dimPaint) }
         selectedBounds()?.let { b ->
             val half = outlinePaint.strokeWidth / 2f
             val radius = 6f * resources.displayMetrics.density
@@ -272,6 +315,25 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         keyboard.rows.forEachIndexed { r, row ->
             val k = row.keys.indexOfFirst { it === key }
             if (k >= 0) return r to k
+        }
+        return null
+    }
+
+    /** Where row [rowIndex] of the shown layout is drawn, in this view's pixels, over the keyboard's whole width. */
+    private fun rowBounds(rowIndex: Int): RectF? {
+        val keyboard = keyboardView.getKeyboard() ?: return null
+        val p = keyboardView.geometryParams() ?: return null
+        var y = p.marginTop
+        keyboard.rows.forEachIndexed { r, row ->
+            val yTop = y + row.shift * p.rowHeight
+            val yBottom = y + (row.shift + row.height) * p.rowHeight
+            if (r == rowIndex) {
+                return RectF(
+                    keyboardView.left.toFloat(), keyboardView.top + yTop * scale,
+                    keyboardView.left + keyboardView.measuredWidth * scale, keyboardView.top + yBottom * scale,
+                )
+            }
+            y = yBottom
         }
         return null
     }
