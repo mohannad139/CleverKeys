@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
+import tribixbite.cleverkeys.popover.VariantsAlign
 import tribixbite.cleverkeys.theme.ThemeSpec
 import tribixbite.cleverkeys.theme.ThemeSpecXml
 import java.io.StringReader
@@ -341,7 +342,13 @@ class KeyboardData private constructor(
          * items within a row separated by `,` — e.g. `variants="پ,ٮ;﷽,ﷺ"` is a 2×2 grid. Null
          * when the key has no such attribute. See [tribixbite.cleverkeys.popover.VariantsPopoverState].
          */
-        val variants: List<List<String>>? = null
+        val variants: List<List<String>>? = null,
+        /**
+         * Personal patch (not upstream): where the [variants] popup sits relative to the key, from the
+         * `variants_align` attribute (`left`, `center` or `right`). Null when absent or unrecognised,
+         * which is centered. See [VariantsAlign].
+         */
+        val variantsAlign: VariantsAlign? = null
     ) {
         /** Whether key at [index] as [flag]. */
         fun keyHasFlag(index: Int, flag: Int): Boolean =
@@ -349,7 +356,7 @@ class KeyboardData private constructor(
 
         /** New key with the width multiplied by 's'. */
         fun scaleWidth(s: Float): Key =
-            Key(keys, anticircle, keysflags, width * s, shift, indication, style, variants)
+            Key(keys, anticircle, keysflags, width * s, shift, indication, style, variants, variantsAlign)
 
         fun getKeys(dst: MutableMap<KeyValue, KeyPos>, row: Int, col: Int) {
             for (i in keys.indices) {
@@ -365,11 +372,11 @@ class KeyboardData private constructor(
             val ks = keys.toMutableList()
             ks[i] = kv
             val flags = keysflags and (ALL_FLAGS shl i).inv()
-            return Key(ks, anticircle, flags, width, shift, indication, style, variants)
+            return Key(ks, anticircle, flags, width, shift, indication, style, variants, variantsAlign)
         }
 
         fun withShift(s: Float): Key =
-            Key(keys, anticircle, keysflags, width, s, indication, style, variants)
+            Key(keys, anticircle, keysflags, width, s, indication, style, variants, variantsAlign)
 
         fun hasValue(kv: KeyValue): Boolean {
             for (i in keys.indices) {
@@ -467,12 +474,17 @@ class KeyboardData private constructor(
                         .map { row -> row.split('|').map { it.trim() }.filter { it.isNotEmpty() } }
                         .filter { it.isNotEmpty() }
                 }?.takeIf { it.isNotEmpty() }
+                // Personal patch (not upstream): where that popup sits ("left" / "center" / "right").
+                // Anything else is reported, and means centered like no attribute at all.
+                val alignRaw = parser.getAttributeValue(null, "variants_align")
+                val variantsAlign = VariantsAlign.parse(alignRaw)
+                if (alignRaw != null && variantsAlign == null) problems.add("<key> variants_align=\"$alignRaw\"")
                 // Per-key styling over the row's (KeyStyle precedence: key > row).
                 val own = KeyStyles.parse("key", { parser.getAttributeValue(null, it) }, problems)
                 val style = own?.over(rowStyle) ?: rowStyle
                 while (parser.next() != XmlPullParser.END_TAG)
                     continue
-                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication, style, variants)
+                return Key(ks.toList(), anticircle, keysflags, maxOf(width, 0f), maxOf(shift, 0f), indication, style, variants, variantsAlign)
             }
         }
     }
@@ -492,7 +504,7 @@ class KeyboardData private constructor(
                 else
                     null
             }
-            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.style, k.variants)
+            return Key(ks, k.anticircle, k.keysflags, k.width, k.shift, k.indication, k.style, k.variants, k.variantsAlign)
         }
     }
 

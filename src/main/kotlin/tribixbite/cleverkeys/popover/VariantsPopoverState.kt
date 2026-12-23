@@ -7,9 +7,11 @@ package tribixbite.cleverkeys.popover
  * self-contained class the view reads to draw, and the pointer code mutates as the finger moves)
  * but the layout is a flexible grid instead of 8 fixed compass slots.
  *
- * The grid is drawn directly above the key, horizontally centered on it, growing upward as rows
- * are added. [grid]'s first row is the one closest to the key (bottom of the popup); later rows
- * stack above it. Each cell is the same size as the anchor key.
+ * The grid is drawn directly above the key, growing upward as rows are added. [grid]'s first row is
+ * the one closest to the key (bottom of the popup); later rows stack above it. Each cell is the same
+ * size as the anchor key. [align] puts it horizontally: centered on the key (the default), or hanging
+ * off the key's left or right edge and reading outwards from the key (see [VariantsAlign]). Whichever
+ * it is, the whole panel is kept inside [0, viewWidth].
  *
  * @param anchorLeft/Top/Right/Bottom the on-screen bounds of the key that opened this popup.
  * @param grid rows of items, each row the same or a different number of columns.
@@ -24,6 +26,7 @@ class VariantsPopoverState(
      *  (existing callers/tests that don't care about screen edges keep working unchanged). */
     viewWidth: Float = Float.MAX_VALUE,
     viewHeight: Float = Float.MAX_VALUE,
+    val align: VariantsAlign = VariantsAlign.CENTER,
 ) {
     /** Row/col of the cell currently nearest the finger (clamped to a valid cell). */
     var highlightRow: Int = grid.size - 1
@@ -39,13 +42,16 @@ class VariantsPopoverState(
     val popupWidth: Float = keyW * maxCols
     val popupHeight: Float = keyH * grid.size
 
-    // Clamp the panel horizontally so it stays within [0, viewWidth] instead of always
-    // centering on the key — a key near either edge of the keyboard would otherwise push part
-    // of the popup off the (screen-width) keyboard view. No vertical clamp or scaling: the view
-    // hierarchy is now set up (see CleverKeysService/PredictionViewSetup, clipChildren = false)
-    // to let this draw above the keyboard, over the suggestion bar, at full size.
-    private val gridCenterX: Float = ((anchorLeft + anchorRight) / 2f)
-        .coerceIn(popupWidth / 2f, (viewWidth - popupWidth / 2f).coerceAtLeast(popupWidth / 2f))
+    // Where the panel wants to sit, then clamped so it stays within [0, viewWidth] — a key near
+    // either edge of the keyboard would otherwise push part of the popup off the (screen-width)
+    // keyboard view. A panel wider than the view keeps its left edge at 0. No vertical clamp or
+    // scaling: the view hierarchy is now set up (see CleverKeysService/PredictionViewSetup,
+    // clipChildren = false) to let this draw above the keyboard, over the suggestion bar, at full size.
+    private val panelLeft: Float = when (align) {
+        VariantsAlign.CENTER -> (anchorLeft + anchorRight) / 2f - popupWidth / 2f
+        VariantsAlign.RIGHT -> anchorLeft
+        VariantsAlign.LEFT -> anchorRight - popupWidth
+    }.coerceIn(0f, (viewWidth - popupWidth).coerceAtLeast(0f))
 
     /** Margin drawn around the whole panel on all four sides, a fraction of one cell's height so
      *  it scales with the keyboard. Kept here (not in the view) so the panel can be shifted up by
@@ -56,7 +62,7 @@ class VariantsPopoverState(
     // Lift the whole grid by the margin so the panel (grid + margin) sits fully above the key.
     private val verticalShift: Float = -outerMargin
 
-    val popupLeft: Float get() = gridCenterX - popupWidth / 2f
+    val popupLeft: Float get() = panelLeft
     val popupTop: Float get() = anchorTop - popupHeight + verticalShift
     val popupBottom: Float get() = anchorTop + verticalShift
 
@@ -65,10 +71,15 @@ class VariantsPopoverState(
         val r = row.coerceIn(0, grid.size - 1)
         val cols = grid[r].size.coerceAtLeast(1)
         val c = col.coerceIn(0, cols - 1)
-        // Each row is centered independently when it has fewer columns than the widest row.
+        // A row with fewer columns than the widest sits where the alignment puts it: centered for
+        // CENTER, against the panel's left edge for RIGHT, against its right edge for LEFT. Column 0
+        // is the first item: leftmost for CENTER and RIGHT, rightmost (next to the key) for LEFT.
         val rowWidth = keyW * cols
-        val rowLeft = gridCenterX - rowWidth / 2f
-        val left = rowLeft + c * keyW
+        val left = when (align) {
+            VariantsAlign.CENTER -> panelLeft + (popupWidth - rowWidth) / 2f + c * keyW
+            VariantsAlign.RIGHT -> panelLeft + c * keyW
+            VariantsAlign.LEFT -> panelLeft + popupWidth - (c + 1) * keyW
+        }
         val top = anchorTop - (r + 1) * keyH + verticalShift
         return floatArrayOf(left, top, left + keyW, top + keyH)
     }

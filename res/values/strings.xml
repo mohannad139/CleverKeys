@@ -3275,6 +3275,9 @@
     <string name="layout_visual_key_value">Key value</string>
     <string name="layout_visual_key_label">Key label</string>
     <string name="layout_visual_done">Done</string>
+    <string name="layout_visual_align_left">Left</string>
+    <string name="layout_visual_align_center">Center</string>
+    <string name="layout_visual_align_right">Right</string>
     <string name="layout_visual_add_key_left">Add a key to the left</string>
     <string name="layout_visual_add_key_right">Add a key to the right</string>
     <string name="layout_visual_add_row_above">Add a row above</string>

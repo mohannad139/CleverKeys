@@ -58,6 +58,7 @@ import tribixbite.cleverkeys.customization.SlotFields
 import tribixbite.cleverkeys.customization.XmlAttributeMapper
 import tribixbite.cleverkeys.customization.SwipeDirection
 import tribixbite.cleverkeys.customization.VariantListEditor
+import tribixbite.cleverkeys.popover.VariantsAlign
 
 /**
  * Personal addition (not upstream): a visual layout editor. The whole keyboard sits at the bottom:
@@ -266,6 +267,19 @@ private fun KeyDetail(
 
     fun fieldsOf(slot: Slot) = SlotFields(currentValue(slot), ::isCommandName)
 
+    val variantsAlign = VariantsAlign.parse(attrs["variants_align"])
+
+    fun setVariantsAlign(option: VariantsAlign) {
+        // Centered is what no attribute means, so choosing it removes the attribute.
+        val value = if (option == VariantsAlign.CENTER) null else option.xmlValue
+        val out = try {
+            LayoutSubkeyXml.setKeyAttribute(xml, row, key, "variants_align", value)
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+        if (out != null) onXmlChange(out)
+    }
+
     val variantRows = VariantListEditor.parse(currentValue(Slot.Variants))
     val variantItems = VariantListEditor.flatten(variantRows)
     val variantActive = selectedVariant in variantItems.indices
@@ -452,6 +466,8 @@ private fun KeyDetail(
                         VariantsGrid(
                             rows = variantRows,
                             selectedFlat = if (variantActive) selectedVariant else -1,
+                            align = variantsAlign,
+                            onAlign = { setVariantsAlign(it) },
                             onSelect = { selectedVariant = it },
                             onAdd = { addingVariantRow = it },
                             onBack = {
@@ -518,7 +534,7 @@ private fun KeyDetail(
             }
 
             SlotRow(stringResource(R.string.layout_visual_slot_width), currentValue(Slot.Width)) { editingWidth = true }
-            val handled = setOf("c", "key0", "width", "variants") +
+            val handled = setOf("c", "key0", "width", "variants", "variants_align") +
                 directions.flatMap { listOf(LayoutSubkeyXml.shortAttribute(it), LayoutSubkeyXml.numberedAttribute(it)) }
             val others = attrs.filterKeys { it !in handled }
             if (others.isNotEmpty()) {
@@ -668,12 +684,17 @@ private fun KeyDetail(
  * A key's variants as the long-press popup lays them out: one line per `;` row of the attribute, each
  * item its own button (the lines are read with [VariantListEditor.parse], so a row stays a row). A small
  * plus ends each line for another item there, and one more under the last line starts a new line.
- * [selectedFlat] counts the items in reading order, as [VariantListEditor.flatten] does.
+ * [selectedFlat] counts the items in reading order, as [VariantListEditor.flatten] does. The items are
+ * shown in the order they are stored (first on the left) whatever [align] is: the alignment decides how
+ * the popup on the keyboard is placed and read (see [VariantsAlign]), not how the list is edited.
  */
 @Composable
 private fun VariantsGrid(
     rows: List<List<String>>,
     selectedFlat: Int,
+    /** The key's `variants_align`; null (no attribute) is centered. */
+    align: VariantsAlign?,
+    onAlign: (VariantsAlign) -> Unit,
     onSelect: (flatIndex: Int) -> Unit,
     onAdd: (rowIndex: Int) -> Unit,
     onBack: () -> Unit,
@@ -687,6 +708,20 @@ private fun VariantsGrid(
                 contentDescription = stringResource(R.string.layout_visual_back),
                 modifier = Modifier.size(18.dp),
             )
+        }
+        // Where the popup sits against the key: left or right of it, or centered over it.
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                VariantsAlign.LEFT to R.string.layout_visual_align_left,
+                VariantsAlign.CENTER to R.string.layout_visual_align_center,
+                VariantsAlign.RIGHT to R.string.layout_visual_align_right,
+            ).forEach { (option, label) ->
+                SegmentButton(
+                    text = stringResource(label),
+                    selected = (align ?: VariantsAlign.CENTER) == option,
+                    modifier = Modifier.weight(1f),
+                ) { onAlign(option) }
+            }
         }
         rows.forEachIndexed { r, row ->
             Row(
@@ -718,6 +753,25 @@ private fun VariantsGrid(
                 modifier = Modifier.size(18.dp),
             )
         }
+    }
+}
+
+/** One option of a short row of mutually exclusive choices, drawn as a segment that fills when picked. */
+@Composable
+private fun SegmentButton(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+            )
+            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

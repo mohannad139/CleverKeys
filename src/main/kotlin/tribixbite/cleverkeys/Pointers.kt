@@ -2274,6 +2274,7 @@ class Pointers(
             anchorBottom = centerY + halfH,
             grid = grid,
             viewWidth = metrics.viewWidth,
+            align = ptr.key.variantsAlign ?: tribixbite.cleverkeys.popover.VariantsAlign.CENTER,
             // Personal patch (not upstream): no vertical clamp — metrics.viewHeight is just the
             // keyboard's own (short) height, not the screen's, and the popup is meant to extend
             // above the keyboard into the app's screen space when it needs to, exactly like the
