@@ -76,7 +76,19 @@ class KeyboardData private constructor(
      * number pane. A symbol page names the page its own `switch_symbols` key turns to.
      */
     val symbols_pane: String? = null,
+    /**
+     * Personal addition: where the layout asks for a custom row (`<insert row="NAME"/>` between
+     * two `<row>`s). Kept apart from [rows], so a row's index is the same here and in the XML;
+     * [withRowInserts] puts the user's rows in. See [CustomRows].
+     */
+    val rowInserts: List<RowInsert> = emptyList(),
 ) {
+    /**
+     * An `<insert row="[name]"/>` of the layout: the custom row [name] goes before the row at
+     * index [before] of [rows] (== rows.size: after the last one).
+     */
+    data class RowInsert(val before: Int, val name: String)
+
     /** Position of every keys on the layout, see [getKeys()]. */
     private var _key_pos: Map<KeyValue, KeyPos>? = null
 
@@ -202,7 +214,26 @@ class KeyboardData private constructor(
     fun insert_row(row: Row, i: Int): KeyboardData {
         val rows_ = ArrayList(rows)
         rows_.add(i, row.updateWidth(keysWidth))
-        return KeyboardData(this, rows_)
+        // A custom-row insert stays before the row it was before: the new row goes outside it.
+        val inserts = rowInserts.map { if (it.before >= i) it.copy(before = it.before + 1) else it }
+        return KeyboardData(this, rows_, inserts)
+    }
+
+    /**
+     * This layout with its `<insert>` spots filled: [rowsFor] gives the rows to put at a spot
+     * named so, or null for none. The spots are gone from the result.
+     */
+    fun withRowInserts(rowsFor: (String) -> List<Row>?): KeyboardData {
+        if (rowInserts.isEmpty()) return this
+        val out = ArrayList<Row>()
+        for (i in 0..rows.size) {
+            for (ins in rowInserts) {
+                if (ins.before != i) continue
+                rowsFor(ins.name)?.forEach { out.add(it.updateWidth(keysWidth)) }
+            }
+            if (i < rows.size) out.add(rows[i])
+        }
+        return KeyboardData(this, out, emptyList())
     }
 
     fun findKeyWithValue(kv: KeyValue): Key? {
@@ -223,7 +254,11 @@ class KeyboardData private constructor(
     }
 
     /** Copies the fields of a keyboard, with rows changed. */
-    private constructor(src: KeyboardData, rows: List<Row>) : this(
+    private constructor(
+        src: KeyboardData,
+        rows: List<Row>,
+        inserts: List<RowInsert> = src.rowInserts,
+    ) : this(
         rows,
         compute_max_width(rows),
         compute_total_height(rows),  // FIXED: compute keysHeight properly
@@ -241,6 +276,7 @@ class KeyboardData private constructor(
         src.embedded_theme,
         src.style_problems,
         src.symbols_pane,
+        inserts,
     )
 
     data class Row(
@@ -678,12 +714,21 @@ class KeyboardData private constructor(
                 parser.getAttributeValue(null, f.xmlAttribute)?.let { f.xmlAttribute to it.trim() }
             }.toMap()
             val rows = ArrayList<Row>()
+            val rowInserts = ArrayList<RowInsert>()
             var modmap: Modmap? = null
             val problems = ArrayList<String>()
             var embeddedTheme: ThemeSpec? = null
             while (next_tag(parser)) {
                 when (parser.name) {
                     "row" -> rows.add(Row.parse(parser, problems))
+                    // Personal addition: <insert row="custom_row1"/> marks where that custom row goes.
+                    "insert" -> {
+                        val target = parser.getAttributeValue(null, "row")?.trim()
+                        if (target.isNullOrEmpty())
+                            throw error(parser, "<insert> needs a row=\"NAME\" attribute")
+                        rowInserts.add(RowInsert(rows.size, target))
+                        skip_element(parser)
+                    }
                     ThemeSpecXml.TAG -> {
                         val spec = parse_theme(parser, problems)
                         if (embeddedTheme == null) embeddedTheme = spec
@@ -694,7 +739,7 @@ class KeyboardData private constructor(
                             throw error(parser, "Multiple '<modmap>' are not allowed")
                         modmap = parse_modmap(parser)
                     }
-                    else -> throw error(parser, "Expecting tag <row>, got <${parser.name}>")
+                    else -> throw error(parser, "Expecting tag <row> or <insert>, got <${parser.name}>")
                 }
             }
             val kw = if (specified_kw != 0f) specified_kw else compute_max_width(rows)
@@ -718,7 +763,7 @@ class KeyboardData private constructor(
             }
             return KeyboardData(rows, maxOf(kw, 1f), kh, modmap, script, numpad_script, name,
                 bottom_row, embedded_number_row, locale_extra_keys, numpad_height, declared_language,
-                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane)
+                declared_theme, declared_key_geometry, embeddedTheme, problems, symbols_pane, rowInserts)
         }
 
         /** Attribute name → value of the current start tag. */

@@ -13,9 +13,14 @@ import tribixbite.cleverkeys.prefs.LayoutsPreference
  * the layout's own rows: a custom row before the marker is drawn above the layout, one after it
  * below. The user moves rows (and the marker) freely, so the order is also the position.
  *
- * Each row is a small layout XML (`<keyboard><row>…</row></keyboard>`), the same format as a custom
- * layout, edited in the same visual / XML editor. It can be switched off and can be limited to some
- * of the user's layouts ([Row.layouts], by [LayoutRowKey]).
+ * Each row is ONE `<row>…</row>` element (the same row format as a layout's), edited in the visual /
+ * XML editor (which works on it wrapped in a `<keyboard>`, see [wrap] / [unwrap]). It can be
+ * switched off and limited to some of the user's layouts ([Row.layouts], by [LayoutRowKey]).
+ *
+ * Its [Row.name] is also the handle a layout uses to place it exactly: a layout XML can hold
+ * `<insert row="NAME"/>` between two of its `<row>`s, and that row is drawn there (on the layouts
+ * it is switched on for). A row no layout places itself goes where the list puts it, above or
+ * below the layout, as said.
  *
  * Stored as JSON under [PREF_KEY]; [resolve] turns it into parsed rows once per config refresh and
  * [apply] puts them around a layout in `LayoutModifier.modify_layout`.
@@ -32,8 +37,10 @@ object CustomRows {
     object LayoutMarker : Entry
 
     /**
-     * A custom row (the XML may hold several `<row>`s; they are drawn together).
+     * A custom row.
      *
+     * @param name what the user calls it, and the handle of `<insert row="name"/>`.
+     * @param xml one `<row>…</row>` element.
      * @param layouts the layouts it appears in, as [LayoutRowKey]s; null = every layout.
      */
     data class Row(
@@ -48,8 +55,8 @@ object CustomRows {
             layouts == null || (layoutKey != null && layoutKey in layouts)
     }
 
-    /** The rows of a [Row] as parsed, with the layouts it is limited to (null = all). */
-    class Slot(val rows: List<KeyboardData.Row>, private val layouts: Set<String>?) {
+    /** A [Row] as parsed, with the layouts it is limited to (null = all). */
+    class Slot(val name: String, val rows: List<KeyboardData.Row>, private val layouts: Set<String>?) {
         fun appliesTo(layoutKey: String?): Boolean =
             layouts == null || (layoutKey != null && layoutKey in layouts)
     }
@@ -58,27 +65,84 @@ object CustomRows {
     class Resolved(val above: List<Slot>, val below: List<Slot>) {
         val isEmpty: Boolean get() = above.isEmpty() && below.isEmpty()
 
+        /** Every slot by name, for the layouts' `<insert row="…"/>`. */
+        val byName: Map<String, Slot> by lazy {
+            val map = LinkedHashMap<String, Slot>()
+            for (slot in above + below) map.putIfAbsent(slot.name, slot)
+            map
+        }
+
         companion object {
             val EMPTY = Resolved(emptyList(), emptyList())
         }
     }
 
     /** A new row's XML: ten number keys with their symbols, as the number row is. */
-    const val NEW_ROW_XML = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-        "<keyboard name=\"Custom row\" bottom_row=\"false\">\n" +
-        "  <row height=\"0.75\">\n" +
-        "    <key key0=\"1\" se=\"!\"/>\n" +
-        "    <key key0=\"2\" se=\"@\"/>\n" +
-        "    <key key0=\"3\" se=\"#\"/>\n" +
-        "    <key key0=\"4\" se=\"$\"/>\n" +
-        "    <key key0=\"5\" se=\"%\"/>\n" +
-        "    <key key0=\"6\" se=\"^\"/>\n" +
-        "    <key key0=\"7\" se=\"&amp;\"/>\n" +
-        "    <key key0=\"8\" se=\"*\"/>\n" +
-        "    <key key0=\"9\" se=\"(\"/>\n" +
-        "    <key key0=\"0\" se=\")\"/>\n" +
-        "  </row>\n" +
-        "</keyboard>\n"
+    const val NEW_ROW_XML = "<row height=\"0.75\">\n" +
+        "  <key key0=\"1\" se=\"!\"/>\n" +
+        "  <key key0=\"2\" se=\"@\"/>\n" +
+        "  <key key0=\"3\" se=\"#\"/>\n" +
+        "  <key key0=\"4\" se=\"$\"/>\n" +
+        "  <key key0=\"5\" se=\"%\"/>\n" +
+        "  <key key0=\"6\" se=\"^\"/>\n" +
+        "  <key key0=\"7\" se=\"&amp;\"/>\n" +
+        "  <key key0=\"8\" se=\"*\"/>\n" +
+        "  <key key0=\"9\" se=\"(\"/>\n" +
+        "  <key key0=\"0\" se=\")\"/>\n" +
+        "</row>"
+
+    /**
+     * [row] as a one-row layout, which is what the layout parser and the visual editor read. The
+     * keyboard has no bottom row of its own, so nothing but the row is in it.
+     */
+    @JvmStatic
+    fun wrap(row: String): String =
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+            "<keyboard name=\"Custom row\" bottom_row=\"false\">\n" + row.trim() + "\n</keyboard>\n"
+
+    /** The `<row>…</row>` part of [xml] (a wrapped row, or a whole layout's first rows); trimmed text when none. */
+    @JvmStatic
+    fun unwrap(xml: String): String {
+        val start = xml.indexOf("<row")
+        val endTag = "</row>"
+        val end = xml.lastIndexOf(endTag)
+        return if (start >= 0 && end > start) xml.substring(start, end + endTag.length) else xml.trim()
+    }
+
+    /**
+     * Why [row] is not a usable custom row, or null when it is: one `<row>…</row>` that reads as a
+     * row of a layout. (The reasons are English: they are the editor's technical feedback.)
+     */
+    @JvmStatic
+    fun problemOf(row: String): String? {
+        val t = row.trim()
+        if (!t.startsWith("<row") || !t.endsWith("</row>")) return "The text must start with <row and end with </row>"
+        return try {
+            val rows = KeyboardData.load_string_exn(wrap(t)).rows.size
+            if (rows == 1) null else "The text must hold exactly one row ($rows found)"
+        } catch (e: Exception) {
+            e.message ?: "The row cannot be read"
+        }
+    }
+
+    /** The first "custom_rowN" no row of [entries] is called yet. */
+    @JvmStatic
+    fun nextName(entries: List<Entry>): String {
+        val used = entries.filterIsInstance<Row>().map { it.name }.toSet()
+        var n = 1
+        while ("custom_row$n" in used) n++
+        return "custom_row$n"
+    }
+
+    /** [wanted] cleaned for use as an attribute value and made different from the other rows' names. */
+    @JvmStatic
+    fun uniqueName(wanted: String, others: Collection<String>): String {
+        val base = wanted.trim().replace(Regex("[\"'<>&\\s]+"), "_").trim('_').ifEmpty { "custom_row" }
+        if (base !in others) return base
+        var n = 2
+        while ("${base}_$n" in others) n++
+        return "${base}_$n"
+    }
 
     // ---- Storage ------------------------------------------------------------------------------
 
@@ -108,7 +172,8 @@ object CustomRows {
                 when (o.optString("type")) {
                     "layout" -> out.add(LayoutMarker)
                     "row" -> {
-                        val xml = o.optString("xml")
+                        // The first version stored a whole one-row layout: keep just its row.
+                        val xml = o.optString("xml").let { if (it.contains("<keyboard")) unwrap(it) else it }
                         if (xml.isBlank()) continue
                         val layouts = o.optJSONArray("layouts")?.let { arr ->
                             (0 until arr.length()).map { arr.optString(it) }.toSet()
@@ -177,27 +242,34 @@ object CustomRows {
                 is LayoutMarker -> target = below
                 is Row -> {
                     if (!e.enabled) continue
-                    val parsed = KeyboardData.load_string(e.xml) ?: continue
+                    val parsed = KeyboardData.load_string(wrap(e.xml)) ?: continue
                     if (parsed.rows.isEmpty()) continue
-                    target.add(Slot(parsed.rows, e.layouts))
+                    target.add(Slot(e.name, parsed.rows, e.layouts))
                 }
             }
         }
         return Resolved(above, below)
     }
 
-    /** [kw] with the custom rows that apply to the layout with key [layoutKey] put around it. */
+    /**
+     * [kw] with the custom rows that apply to the layout with key [layoutKey] in it: where the
+     * layout says (`<insert row="NAME"/>`), and the others above or below it as the list says.
+     */
     @JvmStatic
     fun apply(kw: KeyboardData, resolved: Resolved, layoutKey: String?): KeyboardData {
-        if (resolved.isEmpty) return kw
-        var out = kw
+        // The layout's own spots first (and gone from the result, used or not).
+        val placedByLayout = kw.rowInserts.map { it.name }.toSet()
+        var out = kw.withRowInserts { name ->
+            resolved.byName[name]?.takeIf { it.appliesTo(layoutKey) }?.rows
+        }
+        if (resolved.isEmpty) return out
         var top = 0
         for (slot in resolved.above) {
-            if (!slot.appliesTo(layoutKey)) continue
+            if (slot.name in placedByLayout || !slot.appliesTo(layoutKey)) continue
             for (row in slot.rows) out = out.insert_row(row, top++)
         }
         for (slot in resolved.below) {
-            if (!slot.appliesTo(layoutKey)) continue
+            if (slot.name in placedByLayout || !slot.appliesTo(layoutKey)) continue
             for (row in slot.rows) out = out.insert_row(row, out.rows.size)
         }
         return out

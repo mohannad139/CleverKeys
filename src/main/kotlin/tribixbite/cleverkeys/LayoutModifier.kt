@@ -146,9 +146,8 @@ object LayoutModifier {
 
         // Personal addition: the user's custom rows, outside everything else (above the number
         // row, below the bottom row), after the extra keys so none lands on them.
-        if (!globalConfig.custom_rows.isEmpty) {
-            newKw = CustomRows.apply(newKw, globalConfig.custom_rows, rowKeyOf(kw))
-        }
+        // Always run, even with none: it also takes the layout's own <insert> spots out.
+        newKw = CustomRows.apply(newKw, globalConfig.custom_rows, rowKeyOf(kw))
 
         layoutCache.put(cacheKey, newKw)
         return newKw

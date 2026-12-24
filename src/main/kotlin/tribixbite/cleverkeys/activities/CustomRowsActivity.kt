@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -40,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +51,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import tribixbite.cleverkeys.prefs.LayoutsPreference
 import tribixbite.cleverkeys.prefs.ListGroupPreference
@@ -60,7 +70,8 @@ import tribixbite.cleverkeys.theme.KeyboardTheme
  * Personal addition (not upstream): the Custom rows screen. The user's own rows, an ordered list
  * with one marker standing for the layout's own rows (see [CustomRows]): move any entry up or
  * down, switch a row on or off, choose the layouts it shows in, rename it, and edit its keys in
- * the layout editor (visual and XML), since a row is a small layout XML.
+ * the layout editor (visual and XML): a row is one `<row>…</row>` element, shown to the editor
+ * wrapped in a `<keyboard>`. A layout can place a row itself with `<insert row="NAME"/>`.
  */
 class CustomRowsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,9 +152,8 @@ fun CustomRowsScreen(onBack: () -> Unit) {
     // The layout editor takes the whole screen while a row is edited.
     val editing = rowById(editingId)
     if (editing != null) {
-        CustomLayoutEditorScreen(
-            initialXml = editing.xml,
-            exportThemeEntry = null,
+        CustomRowEditorScreen(
+            initialRow = editing.xml,
             onDismiss = { editingId = null },
             onSave = { xml ->
                 replaceRow(editing.id) { it.copy(xml = xml) }
@@ -152,8 +162,6 @@ fun CustomRowsScreen(onBack: () -> Unit) {
         )
         return
     }
-
-    val defaultNameFormat = stringResource(R.string.custom_rows_default_name)
 
     Scaffold(
         topBar = {
@@ -166,10 +174,9 @@ fun CustomRowsScreen(onBack: () -> Unit) {
                 },
                 actions = {
                     IconButton(onClick = {
-                        val n = entries.count { it is CustomRows.Row } + 1
                         val row = CustomRows.Row(
                             id = CustomRows.newId(),
-                            name = defaultNameFormat.format(n),
+                            name = CustomRows.nextName(entries),
                             xml = CustomRows.NEW_ROW_XML,
                         )
                         // Just above the layout's own rows, then straight into the editor.
@@ -209,7 +216,7 @@ fun CustomRowsScreen(onBack: () -> Unit) {
                         )
                         is CustomRows.Row -> RowCard(
                             row = entry,
-                            valid = remember(entry.xml) { KeyboardData.load_string(entry.xml)?.rows?.isNotEmpty() == true },
+                            valid = remember(entry.xml) { CustomRows.problemOf(entry.xml) == null },
                             layoutSummary = layoutSummary(entry.layouts, layoutOptions),
                             canMoveUp = index > 0,
                             canMoveDown = index < entries.size - 1,
@@ -237,7 +244,8 @@ fun CustomRowsScreen(onBack: () -> Unit) {
             text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
-                    replaceRow(row.id) { it.copy(name = text.trim()) }
+                    val others = entries.filterIsInstance<CustomRows.Row>().filter { it.id != row.id }.map { it.name }
+                    replaceRow(row.id) { it.copy(name = CustomRows.uniqueName(text, others)) }
                     renameId = null
                 }) { Text(stringResource(android.R.string.ok)) }
             },
@@ -368,6 +376,17 @@ private fun RowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable(onClick = onRename),
                     )
+                    // What a layout writes to put this row exactly where it wants it.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = "<insert row=\"${row.name}\"/>",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (!valid) {
                         Text(
                             stringResource(R.string.custom_rows_invalid),
@@ -396,5 +415,107 @@ private fun RowCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * The editor of one row: Visual | XML over the same text, which is just `<row>…</row>`. The visual
+ * editor works on layouts, so it gets the row wrapped ([CustomRows.wrap]) and what it hands back is
+ * unwrapped again; the XML tab shows the bare row.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomRowEditorScreen(initialRow: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initialRow) }
+    var visual by rememberSaveable { mutableStateOf(true) }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val problem = remember(text) { CustomRows.problemOf(text) }
+
+    fun requestLeave() {
+        if (text != initialRow) confirmLeave = true else onDismiss()
+    }
+    BackHandler(onBack = { requestLeave() })
+
+    Surface(
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {},
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.custom_rows_editor_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = { requestLeave() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { visual = true }, enabled = !visual) {
+                            Text(stringResource(R.string.layout_visual_tab_visual))
+                        }
+                        TextButton(onClick = { visual = false }, enabled = visual) {
+                            Text(stringResource(R.string.layout_visual_tab_xml))
+                        }
+                        TextButton(onClick = { onSave(text.trim()) }, enabled = problem == null) {
+                            Text(stringResource(R.string.common_save))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+            }
+        ) { padding ->
+            Column(modifier = Modifier.fillMaxSize().padding(padding).imePadding()) {
+                if (visual) {
+                    LayoutVisualEditor(
+                        xml = CustomRows.wrap(text),
+                        onXmlChange = { text = CustomRows.unwrap(it) },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else {
+                    // XML reads left to right in every UI language.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                            textStyle = LocalTextStyle.current.copy(
+                                textAlign = TextAlign.Left,
+                                textDirection = TextDirection.Ltr,
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                            label = { Text(stringResource(R.string.layout_manager_xml_label)) },
+                            isError = problem != null,
+                        )
+                    }
+                }
+                problem?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.custom_rows_discard_title)) },
+            text = { Text(stringResource(R.string.custom_rows_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmLeave = false; onDismiss() }) {
+                    Text(stringResource(R.string.custom_rows_discard))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.custom_rows_keep_editing)) }
+            },
+        )
     }
 }

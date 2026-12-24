@@ -472,7 +472,7 @@
     <!-- Personal addition: Custom rows -->
     <string name="custom_rows_title">Custom rows</string>
     <string name="custom_rows_desc">Your own rows above or below the keys</string>
-    <string name="custom_rows_help">Make rows of your own and put them where you like. Rows above the highlighted entry show above the keyboard layout, rows below it show underneath. Each row can be switched off and limited to some of your layouts.</string>
+    <string name="custom_rows_help">Make rows of your own. Rows above the highlighted entry show above the keyboard layout, rows below it show underneath; each can be switched off and limited to some of your layouts. A layout of your own can also place a row exactly: put the line shown under the row\'s name between two of its rows.</string>
     <string name="custom_rows_add">Add row</string>
     <string name="custom_rows_default_name">Row %1$d</string>
     <string name="custom_rows_unnamed">Unnamed row</string>
@@ -488,6 +488,11 @@
     <string name="custom_rows_layouts_none">No layout</string>
     <string name="custom_rows_layouts_count">%1$d layouts</string>
     <string name="custom_rows_delete">Delete</string>
+    <string name="custom_rows_editor_title">Edit row</string>
+    <string name="custom_rows_discard_title">Discard changes?</string>
+    <string name="custom_rows_discard_message">The changes to this row have not been saved.</string>
+    <string name="custom_rows_discard">Discard</string>
+    <string name="custom_rows_keep_editing">Keep editing</string>
     <string name="custom_rows_delete_title">Delete row?</string>
     <string name="custom_rows_delete_message">\u201c%1$s\u201d will be removed.</string>
     <string name="activities_calibration_title">Short Swipe Calibration</string>
