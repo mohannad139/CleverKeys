@@ -35,6 +35,7 @@ import tribixbite.cleverkeys.ui.settings.openDictionaryManager
 import tribixbite.cleverkeys.ui.settings.openExtraKeysConfig
 import tribixbite.cleverkeys.ui.settings.openInputTrace
 import tribixbite.cleverkeys.ui.settings.openTextShortcuts
+import tribixbite.cleverkeys.ui.settings.openCustomRows
 import tribixbite.cleverkeys.ui.settings.openLayoutManager
 import androidx.compose.foundation.layout.Box
 
@@ -272,6 +273,44 @@ internal fun SettingsActivity.ActivitiesSection() {
                             )
                             Text(
                                 text = stringResource(R.string.activities_layout_desc),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                // Custom rows Card (personal addition): the user's own rows around a layout
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp)
+                        .clickable { openCustomRows() },
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = "\u2630", fontSize = 28.sp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.custom_rows_title),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            Text(
+                                text = stringResource(R.string.custom_rows_desc),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )

@@ -406,6 +406,8 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
          * entry explicitly follows the global theme ([LayoutThemeBinding.UNBOUND]).
          */
         val embeddedThemes: List<tribixbite.cleverkeys.theme.ThemeSpec?> = emptyList(),
+        /** Each layout's [tribixbite.cleverkeys.LayoutRowKey] (which custom rows apply to it). */
+        val rowKeys: List<String> = emptyList(),
     )
 
     companion object {
@@ -470,6 +472,7 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
             val themes = mutableListOf<String?>()
             val geometry = mutableListOf<Map<KeyGeometryField, Float>>()
             val embedded = mutableListOf<tribixbite.cleverkeys.theme.ThemeSpec?>()
+            val rowKeys = mutableListOf<String>()
             for (l in loadFromPreferences(KEY, prefs, DEFAULT, SERIALIZER) ?: DEFAULT) {
                 val data = when (l) {
                     is NamedLayout -> layoutOfString(res, l.name)
@@ -477,6 +480,7 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                     else -> null
                 }
                 layouts.add(data)
+                rowKeys.add(tribixbite.cleverkeys.LayoutRowKey.of(l))
                 languages.add(LayoutLanguageBinding.effective(l.language, data?.declared_language))
                 themes.add(LayoutThemeBinding.effective(l.theme, data?.declared_theme))
                 // "Follow global theme" over the layout's own <theme> as well (UNBOUND).
@@ -489,7 +493,7 @@ class LayoutsPreference(ctx: Context, attrs: AttributeSet?) : ListGroupPreferenc
                     ),
                 )
             }
-            return LoadedLayouts(layouts, languages, themes, geometry, embedded)
+            return LoadedLayouts(layouts, languages, themes, geometry, embedded, rowKeys)
         }
 
         /** Does not call [prefs.commit]. */

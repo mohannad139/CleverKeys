@@ -469,6 +469,27 @@
     <string name="activities_extra_keys_desc">Add system keys, symbols &amp; shortcuts</string>
     <string name="activities_layout_title">Layout Manager</string>
     <string name="activities_layout_desc">QWERTY, Dvorak, Colemak &amp; more</string>
+    <!-- Personal addition: Custom rows -->
+    <string name="custom_rows_title">Custom rows</string>
+    <string name="custom_rows_desc">Your own rows above or below the keys</string>
+    <string name="custom_rows_help">Make rows of your own and put them where you like. Rows above the highlighted entry show above the keyboard layout, rows below it show underneath. Each row can be switched off and limited to some of your layouts.</string>
+    <string name="custom_rows_add">Add row</string>
+    <string name="custom_rows_default_name">Row %1$d</string>
+    <string name="custom_rows_unnamed">Unnamed row</string>
+    <string name="custom_rows_layout_marker">Keyboard layout rows</string>
+    <string name="custom_rows_layout_marker_hint">The layout\'s own keys. Move this entry to move all your rows at once.</string>
+    <string name="custom_rows_move_up">Move up</string>
+    <string name="custom_rows_move_down">Move down</string>
+    <string name="custom_rows_edit">Edit keys</string>
+    <string name="custom_rows_invalid">The XML of this row cannot be read, so it is not shown</string>
+    <string name="custom_rows_rename_title">Row name</string>
+    <string name="custom_rows_layouts_title">Show this row in</string>
+    <string name="custom_rows_layouts_all">All layouts</string>
+    <string name="custom_rows_layouts_none">No layout</string>
+    <string name="custom_rows_layouts_count">%1$d layouts</string>
+    <string name="custom_rows_delete">Delete</string>
+    <string name="custom_rows_delete_title">Delete row?</string>
+    <string name="custom_rows_delete_message">\u201c%1$s\u201d will be removed.</string>
     <string name="activities_calibration_title">Short Swipe Calibration</string>
     <string name="activities_calibration_desc">Practice and tune gesture sensitivity</string>
     <string name="activities_whats_new_title">What\'s New</string>

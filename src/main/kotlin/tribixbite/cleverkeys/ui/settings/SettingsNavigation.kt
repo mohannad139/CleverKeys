@@ -9,6 +9,7 @@ import tribixbite.cleverkeys.BackupRestoreActivity
 import tribixbite.cleverkeys.CtcSettingsActivity
 import tribixbite.cleverkeys.DictionaryManagerActivity
 import tribixbite.cleverkeys.ExtraKeysConfigActivity
+import tribixbite.cleverkeys.CustomRowsActivity
 import tribixbite.cleverkeys.LayoutManagerActivity
 import tribixbite.cleverkeys.OpenSourceLicensesActivity
 import tribixbite.cleverkeys.R
@@ -77,6 +78,10 @@ internal fun SettingsActivity.openTextShortcuts() {
 
 internal fun SettingsActivity.openLayoutManager() {
         startActivity(Intent(this, LayoutManagerActivity::class.java))
+}
+
+internal fun SettingsActivity.openCustomRows() {
+        startActivity(Intent(this, CustomRowsActivity::class.java))
 }
 
 internal fun SettingsActivity.openExtraKeysConfig() {

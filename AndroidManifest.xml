@@ -109,6 +109,9 @@
 
     <activity android:name="tribixbite.cleverkeys.LayoutManagerActivity" android:label="@string/layout_manager_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
 
+    <!-- Personal addition: Custom rows (user-made rows around a layout). -->
+    <activity android:name="tribixbite.cleverkeys.CustomRowsActivity" android:label="@string/custom_rows_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" android:windowSoftInputMode="adjustResize" tools:targetApi="24"/>
+
     <activity android:name="tribixbite.cleverkeys.ThemeSettingsActivity" android:label="@string/theme_settings_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>
 
     <activity android:name="tribixbite.cleverkeys.ExtraKeysConfigActivity" android:label="@string/extra_keys_title" android:theme="@style/settingsTheme" android:exported="false" android:directBootAware="true" tools:targetApi="24"/>

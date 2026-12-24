@@ -1284,6 +1284,12 @@ class Config private constructor(
      */
     @JvmField var layout_themes: List<String?> = emptyList()
 
+    /** Personal addition: each layout's [LayoutRowKey], index-aligned with [layouts]. */
+    @JvmField var layout_row_keys: List<String> = emptyList()
+
+    /** Personal addition: the user's custom rows ([CustomRows]), parsed on each refresh. */
+    @JvmField var custom_rows: CustomRows.Resolved = CustomRows.Resolved.EMPTY
+
     /**
      * Personal addition: index (into [layouts]) of the layout the numeric pane on screen was built
      * from (Settings → Numpad Layout → a layout from the list), or -1. While it is set that layout's
@@ -1617,6 +1623,13 @@ class Config private constructor(
         layouts = loaded.layouts
         layout_languages = loaded.languages
         layout_themes = loaded.themes
+        layout_row_keys = loaded.rowKeys
+        custom_rows = try {
+            CustomRows.resolve(CustomRows.load(_prefs))
+        } catch (e: Exception) {
+            // A broken custom row must never take the keyboard down: draw none.
+            CustomRows.Resolved.EMPTY
+        }
         layout_key_geometry = loaded.keyGeometry
         layout_embedded_themes = loaded.embeddedThemes
         val numpadLayoutPref = safeGetString(_prefs, "numpad_layout", Defaults.NUMPAD_LAYOUT)
