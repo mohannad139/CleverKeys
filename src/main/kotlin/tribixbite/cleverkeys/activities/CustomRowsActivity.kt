@@ -345,7 +345,7 @@ private fun CustomRowEditorScreen(initialRow: String, onDismiss: () -> Unit, onS
                 }
                 problem?.let {
                     Text(
-                        text = it,
+                        text = problemText(it),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -370,4 +370,11 @@ private fun CustomRowEditorScreen(initialRow: String, onDismiss: () -> Unit, onS
             },
         )
     }
+}
+
+@Composable
+private fun problemText(problem: CustomRows.Problem): String = when (problem.kind) {
+    CustomRows.Problem.Kind.NOT_A_ROW -> stringResource(R.string.custom_rows_error_not_row)
+    CustomRows.Problem.Kind.ROW_COUNT -> stringResource(R.string.custom_rows_error_row_count, problem.detail)
+    CustomRows.Problem.Kind.UNREADABLE -> problem.detail.ifBlank { stringResource(R.string.custom_rows_error_unreadable) }
 }

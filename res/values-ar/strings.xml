@@ -3249,4 +3249,24 @@
     <string name="input_trace_empty">لم يُسجَّل شيء بعد.</string>
     <string name="input_mirror_rtl_brackets_title">عكس الأقواس في النص من اليمين إلى اليسار</string>
     <string name="input_mirror_rtl_brackets_desc">في النص من اليمين إلى اليسار، اقلب ( أو ) المكتوب للمحررات التي لا تقلبه بنفسها (مثل واتساب)، فيخرج القوس المكتوب كما يبدو صحيحا في كل مكان</string>
+    <!-- Custom rows (personal addition) -->
+    <string name="custom_rows_title">الصفوف المخصصة</string>
+    <string name="custom_rows_desc">صفوفك الخاصة، وتحدد تخطيطاتك مكانها</string>
+    <string name="custom_rows_help">أنشئ صفوفك الخاصة. لا يظهر الصف من تلقاء نفسه، بل يظهر في تخطيط يحتوي السطر المعروض تحت اسم الصف، موضوعاً بين صفّين من صفوف ذلك التخطيط. أوقف الصف من هنا لإخفائه في كل مكان.</string>
+    <string name="custom_rows_add">إضافة صف</string>
+    <string name="custom_rows_unnamed">صف بلا اسم</string>
+    <string name="custom_rows_edit">تعديل المفاتيح</string>
+    <string name="custom_rows_invalid">تعذّرت قراءة XML الخاص بهذا الصف، لذلك لا يظهر</string>
+    <string name="custom_rows_rename_title">اسم الصف</string>
+    <string name="custom_rows_delete">حذف</string>
+    <string name="custom_rows_error_not_row">يجب أن يبدأ النص بـ &lt;row وأن ينتهي بـ &lt;/row&gt;</string>
+    <string name="custom_rows_error_row_count">يجب أن يحتوي النص على صف واحد بالضبط (وُجد %1$s)</string>
+    <string name="custom_rows_error_unreadable">تعذّرت قراءة الصف</string>
+    <string name="custom_rows_editor_title">تعديل الصف</string>
+    <string name="custom_rows_discard_title">تجاهل التغييرات؟</string>
+    <string name="custom_rows_discard_message">لم تُحفظ التغييرات التي أجريتها على هذا الصف.</string>
+    <string name="custom_rows_discard">تجاهل</string>
+    <string name="custom_rows_keep_editing">متابعة التعديل</string>
+    <string name="custom_rows_delete_title">حذف الصف؟</string>
+    <string name="custom_rows_delete_message">سيتم حذف «%1$s».</string>
 </resources>

@@ -76,19 +76,30 @@ object CustomRows {
         return if (start >= 0 && end > start) xml.substring(start, end + endTag.length) else xml.trim()
     }
 
-    /**
-     * Why [row] is not a usable custom row, or null when it is: one `<row>…</row>` that reads as a
-     * row of a layout. (The reasons are English: they are the editor's technical feedback.)
-     */
+    /** Why a row is not usable, for the editor to say in the user's language ([detail]: see [Kind]). */
+    class Problem(val kind: Kind, val detail: String = "") {
+        enum class Kind {
+            /** Not one `<row>…</row>`. */
+            NOT_A_ROW,
+
+            /** Holds several rows ([detail] = how many). */
+            ROW_COUNT,
+
+            /** The layout parser's own message ([detail], English and technical; may be empty). */
+            UNREADABLE,
+        }
+    }
+
+    /** Why [row] is not a usable custom row, or null when it is: one `<row>…</row>` that reads as a row of a layout. */
     @JvmStatic
-    fun problemOf(row: String): String? {
+    fun problemOf(row: String): Problem? {
         val t = row.trim()
-        if (!t.startsWith("<row") || !t.endsWith("</row>")) return "The text must start with <row and end with </row>"
+        if (!t.startsWith("<row") || !t.endsWith("</row>")) return Problem(Problem.Kind.NOT_A_ROW)
         return try {
             val rows = KeyboardData.load_string_exn(wrap(t)).rows.size
-            if (rows == 1) null else "The text must hold exactly one row ($rows found)"
+            if (rows == 1) null else Problem(Problem.Kind.ROW_COUNT, rows.toString())
         } catch (e: Exception) {
-            e.message ?: "The row cannot be read"
+            Problem(Problem.Kind.UNREADABLE, e.message ?: "")
         }
     }
 
