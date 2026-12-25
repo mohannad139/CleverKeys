@@ -1428,7 +1428,7 @@ fun CustomLayoutEditorScreen(
 
 /** A small icon button of the editor's Visual | XML switch; the active mode has a filled background. */
 @Composable
-private fun EditorModeButton(
+internal fun EditorModeButton(
     selected: Boolean,
     onClick: () -> Unit,
     @androidx.annotation.DrawableRes iconRes: Int,

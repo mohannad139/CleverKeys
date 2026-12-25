@@ -223,17 +223,31 @@ class KeyboardData private constructor(
      * This layout with its `<insert>` spots filled: [rowsFor] gives the rows to put at a spot
      * named so, or null for none. The spots are gone from the result.
      */
-    fun withRowInserts(rowsFor: (String) -> List<Row>?): KeyboardData {
-        if (rowInserts.isEmpty()) return this
+    fun withRowInserts(rowsFor: (String) -> List<Row>?): KeyboardData = withRowInsertsMapped(rowsFor).first
+
+    /**
+     * Like [withRowInserts], and also says, for every row of the result, which row of [rows] it is
+     * (its index), or -1 for a row that was put in. The layout editor's preview needs it to tell
+     * the layout's own rows, which the XML holds, from the inserted ones.
+     */
+    fun withRowInsertsMapped(rowsFor: (String) -> List<Row>?): Pair<KeyboardData, List<Int>> {
+        if (rowInserts.isEmpty()) return this to rows.indices.toList()
         val out = ArrayList<Row>()
+        val origin = ArrayList<Int>()
         for (i in 0..rows.size) {
             for (ins in rowInserts) {
                 if (ins.before != i) continue
-                rowsFor(ins.name)?.forEach { out.add(it.updateWidth(keysWidth)) }
+                rowsFor(ins.name)?.forEach {
+                    out.add(it.updateWidth(keysWidth))
+                    origin.add(-1)
+                }
             }
-            if (i < rows.size) out.add(rows[i])
+            if (i < rows.size) {
+                out.add(rows[i])
+                origin.add(i)
+            }
         }
-        return KeyboardData(this, out, emptyList())
+        return KeyboardData(this, out, emptyList()) to origin
     }
 
     fun findKeyWithValue(kv: KeyValue): Key? {

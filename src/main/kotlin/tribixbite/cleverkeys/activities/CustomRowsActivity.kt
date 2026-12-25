@@ -294,12 +294,19 @@ private fun CustomRowEditorScreen(initialRow: String, onDismiss: () -> Unit, onS
                         }
                     },
                     actions = {
-                        TextButton(onClick = { visual = true }, enabled = !visual) {
-                            Text(stringResource(R.string.layout_visual_tab_visual))
-                        }
-                        TextButton(onClick = { visual = false }, enabled = visual) {
-                            Text(stringResource(R.string.layout_visual_tab_xml))
-                        }
+                        // Visual | XML, as in the layout editor: both edit the same text.
+                        EditorModeButton(
+                            selected = visual,
+                            onClick = { visual = true },
+                            iconRes = R.drawable.ic_editor_visual,
+                            description = stringResource(R.string.layout_visual_tab_visual),
+                        )
+                        EditorModeButton(
+                            selected = !visual,
+                            onClick = { visual = false },
+                            iconRes = R.drawable.ic_editor_xml,
+                            description = stringResource(R.string.layout_visual_tab_xml),
+                        )
                         TextButton(onClick = { onSave(text.trim()) }, enabled = problem == null) {
                             Text(stringResource(R.string.common_save))
                         }
@@ -317,6 +324,7 @@ private fun CustomRowEditorScreen(initialRow: String, onDismiss: () -> Unit, onS
                         xml = CustomRows.wrap(text),
                         onXmlChange = { text = CustomRows.unwrap(it) },
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        rowOnly = true,
                     )
                 } else {
                     // XML reads left to right in every UI language.

@@ -76,6 +76,12 @@ fun LayoutVisualEditor(
     xml: String,
     onXmlChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * The layout is one custom row on its own ([CustomRows]): the keyboard-level settings (bottom
+     * row, number row, numpad height, language keys, width, scripts), adding rows and the rows the
+     * keyboard adds around a layout have no meaning for it, so they are left out.
+     */
+    rowOnly: Boolean = false,
 ) {
     val counts = remember(xml) { runCatching { LayoutSubkeyXml.keyCounts(xml) }.getOrNull() }
     val mains = remember(xml) { runCatching { LayoutSubkeyXml.mainValues(xml) }.getOrNull() }
@@ -104,7 +110,10 @@ fun LayoutVisualEditor(
                         swapping = swapping,
                         onToggleSwap = { swapping = !swapping },
                         onXmlChange = onXmlChange,
+                        allowAddRow = !rowOnly,
                     )
+                } else if (rowOnly) {
+                    PickKeyHint()
                 } else {
                     BoardProperties(xml, onXmlChange)
                 }
@@ -136,6 +145,7 @@ fun LayoutVisualEditor(
                 },
                 maxHeight = 260.dp,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                rowOnly = rowOnly,
                 // The number row and bottom row come from the keyboard's own settings, shown here.
                 onAddedRowTapped = {
                     rowIndex = -1
@@ -330,6 +340,8 @@ private fun KeyDetail(
     swapping: Boolean,
     onToggleSwap: () -> Unit,
     onXmlChange: (String) -> Unit,
+    /** False for a custom row, which is a single row: no new row can be added beside it. */
+    allowAddRow: Boolean = true,
 ) {
     val attrs = remember(xml, row, key) {
         runCatching { LayoutSubkeyXml.keyAttributes(xml, row, key) }.getOrDefault(emptyMap())
@@ -475,20 +487,22 @@ private fun KeyDetail(
                         )
                     }
                 }
-                // A new row above or below the one this key is in.
-                Box {
-                    SquareButton(onClick = { rowMenu = true }) {
-                        Icon(painterResource(R.drawable.ic_editor_add_row), contentDescription = stringResource(R.string.layout_visual_add_row))
-                    }
-                    DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.layout_visual_add_row_above)) },
-                            onClick = { rowMenu = false; addingRowAt = row },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.layout_visual_add_row_below)) },
-                            onClick = { rowMenu = false; addingRowAt = row + 1 },
-                        )
+                if (allowAddRow) {
+                    // A new row above or below the one this key is in.
+                    Box {
+                        SquareButton(onClick = { rowMenu = true }) {
+                            Icon(painterResource(R.drawable.ic_editor_add_row), contentDescription = stringResource(R.string.layout_visual_add_row))
+                        }
+                        DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.layout_visual_add_row_above)) },
+                                onClick = { rowMenu = false; addingRowAt = row },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.layout_visual_add_row_below)) },
+                                onClick = { rowMenu = false; addingRowAt = row + 1 },
+                            )
+                        }
                     }
                 }
                 // Swap this key, with all it carries, for the next one tapped on the keyboard below.

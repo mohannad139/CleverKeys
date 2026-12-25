@@ -37,8 +37,9 @@ import tribixbite.cleverkeys.customization.LayoutSubkeyXml
  * - [Row]: one row of the layout on its own;
  * - [Key]: one key on its own, large, with all its sublabels;
  * - [Editable]: the layout's own rows and keys exactly as the XML defines them, plus the number row
- *   and bottom row the keyboard adds around them (dimmed, see [LayoutModifier.addedRows]); every key
- *   in the layout's own rows is a key of the XML (what [EditableLayoutPreview] needs).
+ *   and bottom row the keyboard adds around them and the custom rows its `<insert row="…"/>` lines
+ *   ask for (all dimmed, see [LayoutModifier.addedRows], [CustomRows]); every key in the layout's
+ *   own rows is a key of the XML (what [EditableLayoutPreview] needs).
  */
 sealed interface PreviewTarget {
     object Board : PreviewTarget
@@ -58,10 +59,12 @@ private class PreviewSpec(
     val keyboard: KeyboardData,
     val crop: LoneKeyCrop?,
     val maxScale: Float,
-    /** Rows the keyboard adds above the layout's own (0 or 1: the number row); they are not in the XML. */
-    val addedAbove: Int = 0,
-    /** How many rows the layout's own XML has; the ones after them are the bottom row. -1 = all of them. */
-    val ownRows: Int = -1,
+    /**
+     * For each row of [keyboard], the index of that row in the XML, or -1 for a row the keyboard
+     * adds (the number row, the bottom row, a custom row): those are not in the XML. null = every
+     * row is one of the XML's, in order.
+     */
+    val rowMap: List<Int>? = null,
 )
 
 /** A preview of [xml] for [target], drawn by the real keyboard renderer in the user's own theme. */
@@ -104,25 +107,30 @@ fun EditableLayoutPreview(
     onKeyTapped: (row: Int, key: Int) -> Unit,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
-    /** A tap on a row the keyboard adds (number row, bottom row), which has no key in the XML. */
+    /** A tap on a row the keyboard adds (number row, bottom row, a custom row), which has no key in the XML. */
     onAddedRowTapped: () -> Unit = {},
+    /** The layout is one custom row on its own: nothing is added around it. */
+    rowOnly: Boolean = false,
 ) {
     val context = LocalContext.current
-    val built = remember(xml) { runCatching { buildPreviewSpec(context, xml, PreviewTarget.Editable) } }
+    val built = remember(xml, rowOnly) { runCatching { buildPreviewSpec(context, xml, PreviewTarget.Editable, rowOnly) } }
     val spec = built.getOrNull()
     if (spec != null) {
         Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { ctx -> LayoutPreviewView(ctx) },
                 update = { view ->
-                    val own = if (spec.ownRows < 0) spec.keyboard.rows.size else spec.ownRows
-                    // The view reports rows of the shown keyboard; the XML's rows start after the added ones.
+                    // The view reports rows of the shown keyboard; the map says which of them the XML holds.
+                    val map = spec.rowMap ?: spec.keyboard.rows.indices.toList()
                     view.onKeyTapped = { row, key ->
-                        val xmlRow = row - spec.addedAbove
-                        if (xmlRow in 0 until own) onKeyTapped(xmlRow, key) else onAddedRowTapped()
+                        val xmlRow = map.getOrElse(row) { -1 }
+                        if (xmlRow >= 0) onKeyTapped(xmlRow, key) else onAddedRowTapped()
                     }
-                    view.selectedKey = selected?.let { (row, key) -> (row + spec.addedAbove) to key }
-                    view.dimmedRows = spec.keyboard.rows.indices.filter { it < spec.addedAbove || it >= spec.addedAbove + own }.toSet()
+                    view.selectedKey = selected?.let { (row, key) ->
+                        val shownRow = map.indexOf(row)
+                        if (shownRow >= 0) shownRow to key else null
+                    }
+                    view.dimmedRows = map.indices.filter { map[it] < 0 }.toSet()
                     view.show(spec.keyboard, spec.crop, spec.maxScale)
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
@@ -138,7 +146,7 @@ fun EditableLayoutPreview(
     }
 }
 
-private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarget): PreviewSpec =
+private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarget, rowOnly: Boolean = false): PreviewSpec =
     when (target) {
         PreviewTarget.Board -> {
             LayoutPreviewView.ensureRendererData(context)
@@ -153,18 +161,37 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
         PreviewTarget.Editable -> {
             LayoutPreviewView.ensureRendererData(context)
             val layout = KeyboardData.load_string_exn(xml)
-            // The rows the keyboard adds around the layout (the number row above, the bottom row below)
-            // are shown too, so the preview is what is typed on. They are not in the XML, so they are
-            // dimmed and not editable; the layout's own keys are shown as written.
-            val added = try {
-                LayoutModifier.addedRows(layout)
-            } catch (e: RuntimeException) {
-                LayoutModifier.AddedRows(null, null)
+            if (rowOnly) {
+                // A custom row on its own: nothing else the keyboard adds belongs in its preview.
+                PreviewSpec(layout, null, 1f)
+            } else {
+                // The rows the keyboard adds around the layout (the number row above, the bottom row
+                // below) and the custom rows its <insert> lines ask for are shown too, so the preview
+                // is what is typed on. They are not in the XML, so they are dimmed and not editable;
+                // the layout's own keys are shown as written.
+                val customRows = try {
+                    CustomRows.resolve(CustomRows.load(DirectBootAwarePreferences.get_shared_preferences(context)))
+                } catch (e: RuntimeException) {
+                    CustomRows.Resolved.EMPTY
+                }
+                val (filled, origin) = layout.withRowInsertsMapped { name -> customRows.byName[name] }
+                val added = try {
+                    LayoutModifier.addedRows(layout)
+                } catch (e: RuntimeException) {
+                    LayoutModifier.AddedRows(null, null)
+                }
+                var shown = filled
+                val rowMap = ArrayList(origin)
+                added.top?.let {
+                    shown = shown.insert_row(it, 0)
+                    rowMap.add(0, -1)
+                }
+                added.bottom?.let {
+                    shown = shown.insert_row(it, shown.rows.size)
+                    rowMap.add(-1)
+                }
+                PreviewSpec(shown, null, 1f, rowMap = rowMap)
             }
-            var shown = layout
-            added.top?.let { shown = shown.insert_row(it, 0) }
-            added.bottom?.let { shown = shown.insert_row(it, shown.rows.size) }
-            PreviewSpec(shown, null, 1f, addedAbove = if (added.top != null) 1 else 0, ownRows = layout.rows.size)
         }
         is PreviewTarget.Row ->
             PreviewSpec(KeyboardData.load_string_exn(LayoutSubkeyXml.rowPreviewXml(xml, target.row)), null, 1f)
