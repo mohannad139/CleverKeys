@@ -118,8 +118,10 @@ fun EditableLayoutPreview(
      * and the bottom row.
      */
     onAddedRowTapped: (item: Int) -> Unit = {},
-    /** The item of an inserted custom row to show undimmed (the one picked), or -1. */
+    /** The item of an inserted custom row to show undimmed and outlined whole (the one picked), or -1. */
     selectedItem: Int = -1,
+    /** Outline the whole row of [selected] instead of its key (a row is picked, as when swapping rows). */
+    rowSelected: Boolean = false,
     /** The layout is one custom row on its own: nothing is added around it. */
     rowOnly: Boolean = false,
 ) {
@@ -137,10 +139,15 @@ fun EditableLayoutPreview(
                         val xmlRow = map.getOrElse(row) { -1 }
                         if (xmlRow >= 0) onKeyTapped(xmlRow, key) else onAddedRowTapped(spec.itemMap?.getOrNull(row) ?: -1)
                     }
-                    view.selectedKey = selected?.let { (row, key) ->
+                    view.selectedKey = if (rowSelected) null else selected?.let { (row, key) ->
                         val shownRow = map.indexOf(row)
                         if (shownRow >= 0) shownRow to key else null
                     }
+                    // A picked row (the picked key's row when swapping rows) or an inserted custom row: outlined whole.
+                    val outlined = HashSet<Int>()
+                    if (rowSelected) selected?.let { (row, _) -> map.indexOf(row).takeIf { it >= 0 }?.let { outlined.add(it) } }
+                    if (selectedItem >= 0) map.indices.forEach { if (map[it] < 0 && spec.itemMap?.getOrNull(it) == selectedItem) outlined.add(it) }
+                    view.outlinedRows = outlined
                     view.dimmedRows = map.indices.filter {
                         map[it] < 0 && (selectedItem < 0 || spec.itemMap?.getOrNull(it) != selectedItem)
                     }.toSet()
@@ -271,6 +278,15 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
             }
         }
 
+    /** Rows (indices into the shown layout) outlined whole, in the selection colour: a picked row, as opposed to a picked key. */
+    var outlinedRows: Set<Int> = emptySet()
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     private val dimPaint = Paint().apply { color = 0x66808080 }
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -317,14 +333,18 @@ class LayoutPreviewView(context: Context) : ViewGroup(context) {
         canvas.clipRect(0, 0, width, height)
         super.dispatchDraw(canvas)
         for (row in dimmedRows) rowBounds(row)?.let { canvas.drawRect(it, dimPaint) }
-        selectedBounds()?.let { b ->
-            val half = outlinePaint.strokeWidth / 2f
-            val radius = 6f * resources.displayMetrics.density
-            canvas.drawRoundRect(
-                b.left + half, b.top + half, b.right - half, b.bottom - half, radius, radius, outlinePaint,
-            )
-        }
+        selectedBounds()?.let { drawOutline(canvas, it) }
+        for (row in outlinedRows) rowBounds(row)?.let { drawOutline(canvas, it) }
         canvas.restore()
+    }
+
+    /** The selection outline just inside [b]. */
+    private fun drawOutline(canvas: Canvas, b: RectF) {
+        val half = outlinePaint.strokeWidth / 2f
+        val radius = 6f * resources.displayMetrics.density
+        canvas.drawRoundRect(
+            b.left + half, b.top + half, b.right - half, b.bottom - half, radius, radius, outlinePaint,
+        )
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = true

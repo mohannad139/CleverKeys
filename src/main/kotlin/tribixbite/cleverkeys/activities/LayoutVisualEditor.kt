@@ -176,6 +176,7 @@ fun LayoutVisualEditor(
                 xml = xml,
                 selected = if (row >= 0 && key >= 0) row to key else null,
                 selectedItem = insertItem,
+                rowSelected = rowSwapping,
                 onKeyTapped = { r, k ->
                     if (rowSwapping && sourceItem >= 0) {
                         // The row of the key tapped is the one to swap places with.
