@@ -1284,9 +1284,6 @@ class Config private constructor(
      */
     @JvmField var layout_themes: List<String?> = emptyList()
 
-    /** Personal addition: each layout's [LayoutRowKey], index-aligned with [layouts]. */
-    @JvmField var layout_row_keys: List<String> = emptyList()
-
     /** Personal addition: the user's custom rows ([CustomRows]), parsed on each refresh. */
     @JvmField var custom_rows: CustomRows.Resolved = CustomRows.Resolved.EMPTY
 
@@ -1623,7 +1620,6 @@ class Config private constructor(
         layouts = loaded.layouts
         layout_languages = loaded.languages
         layout_themes = loaded.themes
-        layout_row_keys = loaded.rowKeys
         custom_rows = try {
             CustomRows.resolve(CustomRows.load(_prefs))
         } catch (e: Exception) {

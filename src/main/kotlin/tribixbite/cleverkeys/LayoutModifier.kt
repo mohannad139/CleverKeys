@@ -144,25 +144,13 @@ object LayoutModifier {
             newKw = newKw.insert_row(added_number_row, 0)
         }
 
-        // Personal addition: the user's custom rows, outside everything else (above the number
-        // row, below the bottom row), after the extra keys so none lands on them.
-        // Always run, even with none: it also takes the layout's own <insert> spots out.
-        newKw = CustomRows.apply(newKw, globalConfig.custom_rows, rowKeyOf(kw))
+        // Personal addition: the user's custom rows go where the layout has an <insert row="…"/>
+        // (after the extra keys, so none lands on them). Always run, even with no custom rows: it
+        // also takes the layout's own <insert> spots out.
+        newKw = CustomRows.apply(newKw, globalConfig.custom_rows)
 
         layoutCache.put(cacheKey, newKw)
         return newKw
-    }
-
-    /**
-     * Which of the user's layouts [kw] is, as a [LayoutRowKey]: the entry whose parsed layout it
-     * is. A layout that is none of them is the System entry's (the locale layout, which the list
-     * holds as null); null when the list has no System entry either.
-     */
-    private fun rowKeyOf(kw: KeyboardData): String? {
-        val keys = globalConfig.layout_row_keys
-        val i = globalConfig.layouts.indexOfFirst { it === kw }
-        if (i >= 0) return keys.getOrNull(i)
-        return if (keys.contains(LayoutRowKey.SYSTEM)) LayoutRowKey.SYSTEM else null
     }
 
     /** The rows [modify_layout] adds around a layout: the number row above ([top]), the bottom row below ([bottom]). */
