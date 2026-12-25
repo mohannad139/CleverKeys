@@ -89,6 +89,10 @@ fun LayoutVisualEditor(
     var keyIndex by rememberSaveable { mutableStateOf(-1) }
     // The picked key waits for the key to swap places with, tapped on the keyboard below.
     var swapping by remember { mutableStateOf(false) }
+    // The picked inserted custom row: its item (the layout's rows and <insert> lines in order), or -1.
+    var insertSel by remember { mutableStateOf(-1) }
+    // The picked row (a key's row, or the inserted one) waits for the row to swap places with.
+    var rowSwapping by remember { mutableStateOf(false) }
     // The custom rows the user made, which a layout can insert (see CustomRows); not for a custom row itself.
     val context = androidx.compose.ui.platform.LocalContext.current
     val customRowNames = remember(rowOnly) {
@@ -96,6 +100,7 @@ fun LayoutVisualEditor(
             CustomRows.load(DirectBootAwarePreferences.get_shared_preferences(context)).map { it.name }
         }.getOrDefault(emptyList())
     }
+    val items = remember(xml) { runCatching { LayoutSubkeyXml.items(xml) }.getOrDefault(emptyList()) }
 
     Column(modifier = modifier) {
         if (counts == null || mains == null) {
@@ -108,18 +113,57 @@ fun LayoutVisualEditor(
             // The XML tab can change the structure under us: fall back to the nearest valid level.
             val row = if (rowIndex in counts.indices) rowIndex else -1
             val key = if (row >= 0 && keyIndex in 0 until counts[row]) keyIndex else -1
+            val insertItem = if (!rowOnly && insertSel in items.indices && !items[insertSel].isRow) insertSel else -1
+            // The item a row swap starts from: the picked key's row, or the picked inserted row.
+            val sourceItem = when {
+                row >= 0 && key >= 0 -> items.indexOfFirst { it.isRow && it.row == row }
+                insertItem >= 0 -> insertItem
+                else -> -1
+            }
+
+            // Items [a] and [b] trade places; the picked row stays the picked one, at its new place.
+            fun swapItems(a: Int, b: Int) {
+                if (a < 0 || b < 0 || a == b) return
+                val out = try {
+                    LayoutSubkeyXml.swapItems(xml, a, b)
+                } catch (e: IllegalArgumentException) {
+                    null
+                } ?: return
+                onXmlChange(out)
+                val moved = runCatching { LayoutSubkeyXml.items(out) }.getOrNull()?.getOrNull(b) ?: return
+                if (moved.isRow) {
+                    rowIndex = moved.row
+                    insertSel = -1
+                } else {
+                    insertSel = b
+                }
+            }
+
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (row >= 0 && key >= 0) {
                     KeyDetail(
                         xml, row, key, keysInRow = counts[row],
-                        onBack = { keyIndex = -1; swapping = false },
-                        onSelect = { r, k -> rowIndex = r; keyIndex = k; swapping = false },
+                        onBack = { keyIndex = -1; swapping = false; rowSwapping = false },
+                        onSelect = { r, k -> rowIndex = r; keyIndex = k; swapping = false; rowSwapping = false },
                         swapping = swapping,
-                        onToggleSwap = { swapping = !swapping },
+                        onToggleSwap = { swapping = !swapping; rowSwapping = false },
                         onXmlChange = onXmlChange,
                         allowAddRow = !rowOnly,
                         rowCount = counts.size,
                         customRowNames = customRowNames,
+                        rowSwapping = rowSwapping,
+                        onToggleRowSwap = { rowSwapping = !rowSwapping; swapping = false },
+                    )
+                } else if (insertItem >= 0) {
+                    InsertedRowPanel(
+                        name = items[insertItem].name ?: "",
+                        swapping = rowSwapping,
+                        onToggleSwap = { rowSwapping = !rowSwapping },
+                        onRemove = {
+                            tryEdit(onXmlChange) { LayoutSubkeyXml.deleteItem(xml, insertItem) }
+                            insertSel = -1
+                            rowSwapping = false
+                        },
                     )
                 } else if (rowOnly) {
                     PickKeyHint()
@@ -131,8 +175,13 @@ fun LayoutVisualEditor(
             EditableLayoutPreview(
                 xml = xml,
                 selected = if (row >= 0 && key >= 0) row to key else null,
+                selectedItem = insertItem,
                 onKeyTapped = { r, k ->
-                    if (swapping && row >= 0 && key >= 0) {
+                    if (rowSwapping && sourceItem >= 0) {
+                        // The row of the key tapped is the one to swap places with.
+                        rowSwapping = false
+                        swapItems(sourceItem, items.indexOfFirst { it.isRow && it.row == r })
+                    } else if (swapping && row >= 0 && key >= 0) {
                         swapping = false
                         if (r != row || k != key) {
                             val out = try {
@@ -153,16 +202,25 @@ fun LayoutVisualEditor(
                     } else {
                         rowIndex = r
                         keyIndex = k
+                        insertSel = -1
                     }
                 },
                 maxHeight = 260.dp,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 rowOnly = rowOnly,
-                // The number row and bottom row come from the keyboard's own settings, shown here.
-                onAddedRowTapped = {
-                    rowIndex = -1
-                    keyIndex = -1
-                    swapping = false
+                // The number row and bottom row come from the keyboard's own settings, shown here; an
+                // inserted custom row is picked (to swap it with a row, or take it out of the layout).
+                onAddedRowTapped = { item ->
+                    if (rowSwapping && sourceItem >= 0) {
+                        rowSwapping = false
+                        if (item >= 0) swapItems(sourceItem, item)
+                    } else {
+                        rowIndex = -1
+                        keyIndex = -1
+                        swapping = false
+                        rowSwapping = false
+                        insertSel = item
+                    }
                 },
             )
         }
@@ -356,8 +414,11 @@ private fun KeyDetail(
     allowAddRow: Boolean = true,
     /** How many rows the layout has: its last row cannot be deleted. */
     rowCount: Int = 2,
-    /** Names of the custom rows a layout can insert (`<insert row="…"/>`), offered by the insert-row buttons. */
+    /** Names of the custom rows a layout can insert (`<insert row="…"/>`), offered by the add-row menu. */
     customRowNames: List<String> = emptyList(),
+    /** True while the next row tapped on the keyboard below (or an inserted custom row) is the one to swap rows with. */
+    rowSwapping: Boolean = false,
+    onToggleRowSwap: () -> Unit = {},
 ) {
     val attrs = remember(xml, row, key) {
         runCatching { LayoutSubkeyXml.keyAttributes(xml, row, key) }.getOrDefault(emptyMap())
@@ -518,25 +579,65 @@ private fun KeyDetail(
                                 text = { Text(stringResource(R.string.layout_visual_add_row_below)) },
                                 onClick = { rowMenu = false; addingRowAt = row + 1 },
                             )
+                            // The custom rows the user made: writes the layout's <insert row="…"/> line
+                            // above / below this row (the row is not part of this layout's own rows).
+                            if (customRowNames.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.layout_visual_insert_row_none)) },
+                                    enabled = false,
+                                    onClick = {},
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.layout_visual_insert_row_above), style = MaterialTheme.typography.labelMedium) },
+                                    enabled = false,
+                                    onClick = {},
+                                )
+                                customRowNames.forEach { name ->
+                                    DropdownMenuItem(
+                                        text = { Text("    $name") },
+                                        onClick = {
+                                            rowMenu = false
+                                            tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row, name) }
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.layout_visual_insert_row_below), style = MaterialTheme.typography.labelMedium) },
+                                    enabled = false,
+                                    onClick = {},
+                                )
+                                customRowNames.forEach { name ->
+                                    DropdownMenuItem(
+                                        text = { Text("    $name") },
+                                        onClick = {
+                                            rowMenu = false
+                                            tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row + 1, name) }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
-                    // A custom row the user made, put above / below the row this key is in: writes the
-                    // layout's <insert row="…"/> line (the row is not part of this layout's own rows).
-                    InsertCustomRowButton(
-                        iconRes = R.drawable.ic_editor_insert_row_above,
-                        description = stringResource(R.string.layout_visual_insert_row_above),
-                        names = customRowNames,
-                    ) { name -> tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row, name) } }
-                    InsertCustomRowButton(
-                        iconRes = R.drawable.ic_editor_insert_row_below,
-                        description = stringResource(R.string.layout_visual_insert_row_below),
-                        names = customRowNames,
-                    ) { name -> tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row + 1, name) } }
                 }
                 // Swap this key, with all it carries, for the next one tapped on the keyboard below.
                 SquareButton(highlighted = swapping, onClick = onToggleSwap) {
                     Icon(painterResource(R.drawable.ic_editor_swap), contentDescription = stringResource(R.string.layout_visual_swap_key))
                 }
+                // Swap this row, keys and all, for another row (or an inserted custom row) tapped below.
+                if (allowAddRow) {
+                    SquareButton(highlighted = rowSwapping, onClick = onToggleRowSwap) {
+                        Icon(painterResource(R.drawable.ic_editor_swap_rows), contentDescription = stringResource(R.string.layout_visual_swap_row))
+                    }
+                }
+            }
+            if (rowSwapping) {
+                Text(
+                    text = stringResource(R.string.layout_visual_swap_row_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
             if (swapping) {
                 Text(
@@ -1295,36 +1396,44 @@ private fun keyDefinitionProblem(raw: String): String? {
 }
 
 /**
- * A toolbar button that opens a menu of the custom rows the user made; picking one calls [onPick]
- * with its name. With none made, the menu says where to make them.
+ * The editing area while an inserted custom row (a dimmed row of the keyboard below, from an
+ * `<insert row="…"/>` line of the layout) is picked: swap it with another row, or take it out of the
+ * layout. The row's keys are edited in Settings, Custom rows, not here.
  */
 @Composable
-private fun InsertCustomRowButton(
-    @androidx.annotation.DrawableRes iconRes: Int,
-    description: String,
-    names: List<String>,
-    onPick: (String) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        SquareButton(onClick = { open = true }) {
-            Icon(painterResource(iconRes), contentDescription = description)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (names.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.layout_visual_insert_row_none)) },
-                    enabled = false,
-                    onClick = { open = false },
-                )
-            } else {
-                names.forEach { name ->
-                    DropdownMenuItem(
-                        text = { Text(name) },
-                        onClick = { open = false; onPick(name) },
-                    )
+private fun InsertedRowPanel(name: String, swapping: Boolean, onToggleSwap: () -> Unit, onRemove: () -> Unit) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SquareButton(highlighted = swapping, onClick = onToggleSwap) {
+                    Icon(painterResource(R.drawable.ic_editor_swap_rows), contentDescription = stringResource(R.string.layout_visual_swap_row))
                 }
+                SquareButton(onClick = onRemove) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_remove_inserted_row))
+                }
+                Text(
+                    text = stringResource(R.string.layout_visual_inserted_row_title, name),
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
+            if (swapping) {
+                Text(
+                    text = stringResource(R.string.layout_visual_swap_row_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.layout_visual_inserted_row_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
     }
 }

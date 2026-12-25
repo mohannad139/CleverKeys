@@ -65,6 +65,11 @@ private class PreviewSpec(
      * row is one of the XML's, in order.
      */
     val rowMap: List<Int>? = null,
+    /**
+     * For each row of [keyboard], the item of the layout it comes from (its rows and `<insert>`
+     * lines counted together, in order), or -1 for the number row and bottom row. null = as [rowMap].
+     */
+    val itemMap: List<Int>? = null,
 )
 
 /** A preview of [xml] for [target], drawn by the real keyboard renderer in the user's own theme. */
@@ -107,8 +112,14 @@ fun EditableLayoutPreview(
     onKeyTapped: (row: Int, key: Int) -> Unit,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
-    /** A tap on a row the keyboard adds (number row, bottom row, a custom row), which has no key in the XML. */
-    onAddedRowTapped: () -> Unit = {},
+    /**
+     * A tap on a row the keyboard adds, which has no key in the XML: with the item (see
+     * [PreviewSpec.itemMap]) of the `<insert>` line when it is a custom row, -1 for the number row
+     * and the bottom row.
+     */
+    onAddedRowTapped: (item: Int) -> Unit = {},
+    /** The item of an inserted custom row to show undimmed (the one picked), or -1. */
+    selectedItem: Int = -1,
     /** The layout is one custom row on its own: nothing is added around it. */
     rowOnly: Boolean = false,
 ) {
@@ -124,13 +135,15 @@ fun EditableLayoutPreview(
                     val map = spec.rowMap ?: spec.keyboard.rows.indices.toList()
                     view.onKeyTapped = { row, key ->
                         val xmlRow = map.getOrElse(row) { -1 }
-                        if (xmlRow >= 0) onKeyTapped(xmlRow, key) else onAddedRowTapped()
+                        if (xmlRow >= 0) onKeyTapped(xmlRow, key) else onAddedRowTapped(spec.itemMap?.getOrNull(row) ?: -1)
                     }
                     view.selectedKey = selected?.let { (row, key) ->
                         val shownRow = map.indexOf(row)
                         if (shownRow >= 0) shownRow to key else null
                     }
-                    view.dimmedRows = map.indices.filter { map[it] < 0 }.toSet()
+                    view.dimmedRows = map.indices.filter {
+                        map[it] < 0 && (selectedItem < 0 || spec.itemMap?.getOrNull(it) != selectedItem)
+                    }.toSet()
                     view.show(spec.keyboard, spec.crop, spec.maxScale)
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
@@ -174,7 +187,7 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
                 } catch (e: RuntimeException) {
                     CustomRows.Resolved.EMPTY
                 }
-                val (filled, origin) = layout.withRowInsertsMapped { name -> customRows.byName[name] }
+                val (filled, origin, itemOf) = layout.withRowInsertsMapped { name -> customRows.byName[name] }
                 val added = try {
                     LayoutModifier.addedRows(layout)
                 } catch (e: RuntimeException) {
@@ -182,15 +195,18 @@ private fun buildPreviewSpec(context: Context, xml: String, target: PreviewTarge
                 }
                 var shown = filled
                 val rowMap = ArrayList(origin)
+                val itemMap = ArrayList(itemOf)
                 added.top?.let {
                     shown = shown.insert_row(it, 0)
                     rowMap.add(0, -1)
+                    itemMap.add(0, -1)
                 }
                 added.bottom?.let {
                     shown = shown.insert_row(it, shown.rows.size)
                     rowMap.add(-1)
+                    itemMap.add(-1)
                 }
-                PreviewSpec(shown, null, 1f, rowMap = rowMap)
+                PreviewSpec(shown, null, 1f, rowMap = rowMap, itemMap = itemMap)
             }
         }
         is PreviewTarget.Row ->

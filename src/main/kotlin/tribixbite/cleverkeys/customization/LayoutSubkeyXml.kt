@@ -295,6 +295,82 @@ object LayoutSubkeyXml {
         return swap(xml, rows[rowIndex].span, rows[rowIndex + delta].span)
     }
 
+    /**
+     * What the layout lists directly under its root, in order: a `<row>` ([isRow]; [row] is its index
+     * among the rows) or an `<insert row="name"/>` line ([name]; a custom row, see `CustomRows`).
+     */
+    class Item(val isRow: Boolean, val row: Int, val name: String?)
+
+    fun items(xml: String): List<Item> = itemSpans(xml).map { Item(it.isRow, it.row, it.name) }
+
+    /** Items [a] and [b] (indices into [items]) trade places, each as the whole element it is. */
+    fun swapItems(xml: String, a: Int, b: Int): String {
+        val spans = itemSpans(xml)
+        require(a in spans.indices && b in spans.indices) { "No items $a and $b among ${spans.size}" }
+        if (a == b) return xml
+        return swap(xml, spans[a].span, spans[b].span)
+    }
+
+    /** The `<insert>` line that is item [item]; a row cannot be removed this way (see [deleteRow]). */
+    fun deleteItem(xml: String, item: Int): String {
+        val spans = itemSpans(xml)
+        val it = spans.getOrNull(item) ?: throw IllegalArgumentException("No item $item")
+        require(!it.isRow) { "Item $item is a row" }
+        return deleteElement(xml, it.span)
+    }
+
+    private class ItemSpan(val isRow: Boolean, val span: Span, val row: Int, val name: String?)
+
+    /** Like [rowSpans], for the root's `<row>` and `<insert>` children together, in document order. */
+    private fun itemSpans(xml: String): List<ItemSpan> {
+        val items = ArrayList<ItemSpan>()
+        val stack = ArrayList<String>()
+        val open = ArrayList<Span?>()
+        var rowCount = 0
+        var i = 0
+        while (true) {
+            i = xml.indexOf('<', i)
+            if (i < 0) break
+            when {
+                xml.startsWith("<!--", i) -> i = skipPast(xml, i, "-->")
+                xml.startsWith("<![CDATA[", i) -> i = skipPast(xml, i, "]]>")
+                xml.startsWith("<?", i) -> i = skipPast(xml, i, "?>")
+                xml.startsWith("<!", i) -> i = skipPast(xml, i, ">")
+                xml.startsWith("</", i) -> {
+                    val end = tagEnd(xml, i)
+                    if (stack.isNotEmpty()) {
+                        stack.removeAt(stack.size - 1)
+                        open.removeAt(open.size - 1)?.end = end
+                    }
+                    i = end
+                }
+                else -> {
+                    val end = tagEnd(xml, i)
+                    val name = tagName(xml, i + 1)
+                    val selfClosing = xml[end - 2] == '/'
+                    var span: Span? = null
+                    if (stack.size == 1 && (name == "row" || name == "insert")) {
+                        span = Span(i, end)
+                        val isRow = name == "row"
+                        items.add(
+                            ItemSpan(
+                                isRow, span, if (isRow) rowCount++ else -1,
+                                if (isRow) null else attributeValue(xml.substring(i, end), "row"),
+                            )
+                        )
+                    }
+                    if (!selfClosing) {
+                        stack.add(name)
+                        open.add(span)
+                    }
+                    i = end
+                }
+            }
+        }
+        require(stack.isEmpty()) { "Unclosed element <${stack.last()}>" }
+        return items
+    }
+
     /** A whole element in the text: [start] at its `<`, [end] just past its end tag (or its `/>`). */
     private class Span(val start: Int, var end: Int)
 

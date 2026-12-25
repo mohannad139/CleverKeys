@@ -3321,6 +3321,11 @@
     <string name="layout_visual_swap_key">Swap with another key</string>
     <string name="layout_visual_swap_hint">Tap the key to swap places with on the keyboard below. The key moves with everything on it.</string>
     <string name="layout_visual_variant_add_row">Add a variant on a new line</string>
+    <string name="layout_visual_swap_row">Swap this row with another</string>
+    <string name="layout_visual_swap_row_hint">Tap a key of the row to swap places with, or an inserted custom row.</string>
+    <string name="layout_visual_inserted_row_title">Custom row: %1$s</string>
+    <string name="layout_visual_inserted_row_hint">This row comes from the layout\'s insert line and is made in Settings \u203a Custom rows. Tap it again, or a key, to leave it.</string>
+    <string name="layout_visual_remove_inserted_row">Remove from this layout</string>
     <string name="layout_visual_delete_row_title">Delete this row?</string>
     <string name="layout_visual_delete_row_body">This is the last key of its row, so the row is deleted with it.</string>
     <string name="layout_visual_insert_row_above">Insert a custom row above</string>

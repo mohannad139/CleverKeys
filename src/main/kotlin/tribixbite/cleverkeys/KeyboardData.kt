@@ -227,27 +227,35 @@ class KeyboardData private constructor(
 
     /**
      * Like [withRowInserts], and also says, for every row of the result, which row of [rows] it is
-     * (its index), or -1 for a row that was put in. The layout editor's preview needs it to tell
-     * the layout's own rows, which the XML holds, from the inserted ones.
+     * (its index), or -1 for a row that was put in; and which item of the layout it came from, the
+     * layout's rows and `<insert>` lines counted together in document order (what the layout editor
+     * lists). The editor's preview needs both: to tell the layout's own rows, which the XML holds,
+     * from the inserted ones, and to say which `<insert>` an inserted row is.
      */
-    fun withRowInsertsMapped(rowsFor: (String) -> List<Row>?): Pair<KeyboardData, List<Int>> {
-        if (rowInserts.isEmpty()) return this to rows.indices.toList()
+    fun withRowInsertsMapped(rowsFor: (String) -> List<Row>?): Triple<KeyboardData, List<Int>, List<Int>> {
+        if (rowInserts.isEmpty()) return Triple(this, rows.indices.toList(), rows.indices.toList())
         val out = ArrayList<Row>()
         val origin = ArrayList<Int>()
+        val itemOf = ArrayList<Int>()
+        var item = 0
         for (i in 0..rows.size) {
             for (ins in rowInserts) {
                 if (ins.before != i) continue
                 rowsFor(ins.name)?.forEach {
                     out.add(it.updateWidth(keysWidth))
                     origin.add(-1)
+                    itemOf.add(item)
                 }
+                item++
             }
             if (i < rows.size) {
                 out.add(rows[i])
                 origin.add(i)
+                itemOf.add(item)
+                item++
             }
         }
-        return KeyboardData(this, out, emptyList()) to origin
+        return Triple(KeyboardData(this, out, emptyList()), origin, itemOf)
     }
 
     fun findKeyWithValue(kv: KeyValue): Key? {
