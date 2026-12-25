@@ -3188,6 +3188,11 @@
     <string name="layout_visual_swap_key">تبديل مع مفتاح آخر</string>
     <string name="layout_visual_swap_hint">انقر على المفتاح الذي تريد تبديل مكانه على لوحة المفاتيح أدناه. ينتقل المفتاح مع كل ما عليه.</string>
     <string name="layout_visual_variant_add_row">إضافة متغير في سطر جديد</string>
+    <string name="layout_visual_delete_row_title">هل تحذف هذا الصف؟</string>
+    <string name="layout_visual_delete_row_body">هذا آخر مفتاح في صفه، لذلك يُحذف الصف معه.</string>
+    <string name="layout_visual_insert_row_above">إدراج صف مخصص أعلاه</string>
+    <string name="layout_visual_insert_row_below">إدراج صف مخصص أسفله</string>
+    <string name="layout_visual_insert_row_none">لا توجد صفوف مخصصة بعد. أنشئ واحداً من الإعدادات ‹ الصفوف المخصصة.</string>
     <string name="layout_visual_delete_key_title">هل تحذف هذا المفتاح؟</string>
     <string name="layout_visual_delete_key_body">سيُزال المفتاح وكل ما عليه (قيم سحباته ومتغيراته) من التخطيط.</string>
     <string name="layout_visual_variant_title">متغير</string>

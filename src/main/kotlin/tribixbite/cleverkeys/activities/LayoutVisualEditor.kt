@@ -89,6 +89,13 @@ fun LayoutVisualEditor(
     var keyIndex by rememberSaveable { mutableStateOf(-1) }
     // The picked key waits for the key to swap places with, tapped on the keyboard below.
     var swapping by remember { mutableStateOf(false) }
+    // The custom rows the user made, which a layout can insert (see CustomRows); not for a custom row itself.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val customRowNames = remember(rowOnly) {
+        if (rowOnly) emptyList() else runCatching {
+            CustomRows.load(DirectBootAwarePreferences.get_shared_preferences(context)).map { it.name }
+        }.getOrDefault(emptyList())
+    }
 
     Column(modifier = modifier) {
         if (counts == null || mains == null) {
@@ -111,6 +118,8 @@ fun LayoutVisualEditor(
                         onToggleSwap = { swapping = !swapping },
                         onXmlChange = onXmlChange,
                         allowAddRow = !rowOnly,
+                        rowCount = counts.size,
+                        customRowNames = customRowNames,
                     )
                 } else if (rowOnly) {
                     PickKeyHint()
@@ -138,6 +147,9 @@ fun LayoutVisualEditor(
                                 keyIndex = k
                             }
                         }
+                    } else if (r == row && k == key) {
+                        // The picked key tapped again: done with it (back to the keyboard's settings).
+                        keyIndex = -1
                     } else {
                         rowIndex = r
                         keyIndex = k
@@ -340,8 +352,12 @@ private fun KeyDetail(
     swapping: Boolean,
     onToggleSwap: () -> Unit,
     onXmlChange: (String) -> Unit,
-    /** False for a custom row, which is a single row: no new row can be added beside it. */
+    /** False for a custom row, which is a single row: no new row can be added beside it, nor can its row be deleted. */
     allowAddRow: Boolean = true,
+    /** How many rows the layout has: its last row cannot be deleted. */
+    rowCount: Int = 2,
+    /** Names of the custom rows a layout can insert (`<insert row="…"/>`), offered by the insert-row buttons. */
+    customRowNames: List<String> = emptyList(),
 ) {
     val attrs = remember(xml, row, key) {
         runCatching { LayoutSubkeyXml.keyAttributes(xml, row, key) }.getOrDefault(emptyMap())
@@ -417,6 +433,7 @@ private fun KeyDetail(
     val fields = SlotFields(activeRaw, ::isCommandName)
     // The middle cell is the key itself: clearing it means deleting the key and what hangs off it.
     val isMainKey = !variantActive && selected == CENTER_CELL
+    val canDeleteRow = allowAddRow && rowCount > 1
     // FLAG_HIDDEN_LABEL only suppresses the small corner label that a swipe direction draws; the
     // middle label and the variants popup never read it, so it is not offered for them.
     val hiddenLabelApplies = !isMainKey && !variantActive
@@ -461,12 +478,11 @@ private fun KeyDetail(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SquareButton(onClick = onBack) {
-                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.layout_visual_done))
-                }
                 // Clears the picked cell or variant; on the middle cell it deletes the whole key (asked first).
                 SquareButton(
-                    enabled = !isMainKey || keysInRow > 1,
+                    // The last key of a row goes with its row, unless that row cannot go (the layout's
+                    // only one, or a custom row's own).
+                    enabled = !isMainKey || keysInRow > 1 || canDeleteRow,
                     onClick = { if (isMainKey) confirmDeleteKey = true else clearActive() },
                 ) {
                     Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.layout_visual_delete))
@@ -504,6 +520,18 @@ private fun KeyDetail(
                             )
                         }
                     }
+                    // A custom row the user made, put above / below the row this key is in: writes the
+                    // layout's <insert row="…"/> line (the row is not part of this layout's own rows).
+                    InsertCustomRowButton(
+                        iconRes = R.drawable.ic_editor_insert_row_above,
+                        description = stringResource(R.string.layout_visual_insert_row_above),
+                        names = customRowNames,
+                    ) { name -> tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row, name) } }
+                    InsertCustomRowButton(
+                        iconRes = R.drawable.ic_editor_insert_row_below,
+                        description = stringResource(R.string.layout_visual_insert_row_below),
+                        names = customRowNames,
+                    ) { name -> tryEdit(onXmlChange) { LayoutSubkeyXml.insertRowReference(xml, row + 1, name) } }
                 }
                 // Swap this key, with all it carries, for the next one tapped on the keyboard below.
                 SquareButton(highlighted = swapping, onClick = onToggleSwap) {
@@ -804,15 +832,19 @@ private fun KeyDetail(
     }
 
     if (confirmDeleteKey) {
+        // The row's last key: the row is deleted with it.
+        val deletesRow = keysInRow <= 1
         AlertDialog(
             onDismissRequest = { confirmDeleteKey = false },
-            title = { Text(stringResource(R.string.layout_visual_delete_key_title)) },
-            text = { Text(stringResource(R.string.layout_visual_delete_key_body)) },
+            title = { Text(stringResource(if (deletesRow) R.string.layout_visual_delete_row_title else R.string.layout_visual_delete_key_title)) },
+            text = { Text(stringResource(if (deletesRow) R.string.layout_visual_delete_row_body else R.string.layout_visual_delete_key_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDeleteKey = false
-                        tryEdit(onXmlChange) { LayoutSubkeyXml.deleteKey(xml, row, key) }
+                        tryEdit(onXmlChange) {
+                            if (deletesRow) LayoutSubkeyXml.deleteRow(xml, row) else LayoutSubkeyXml.deleteKey(xml, row, key)
+                        }
                         // The key is gone: back to the row's list of keys.
                         onBack()
                     },
@@ -1259,5 +1291,40 @@ private fun keyDefinitionProblem(raw: String): String? {
         null
     } catch (e: Exception) {
         e.message ?: raw
+    }
+}
+
+/**
+ * A toolbar button that opens a menu of the custom rows the user made; picking one calls [onPick]
+ * with its name. With none made, the menu says where to make them.
+ */
+@Composable
+private fun InsertCustomRowButton(
+    @androidx.annotation.DrawableRes iconRes: Int,
+    description: String,
+    names: List<String>,
+    onPick: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SquareButton(onClick = { open = true }) {
+            Icon(painterResource(iconRes), contentDescription = description)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (names.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.layout_visual_insert_row_none)) },
+                    enabled = false,
+                    onClick = { open = false },
+                )
+            } else {
+                names.forEach { name ->
+                    DropdownMenuItem(
+                        text = { Text(name) },
+                        onClick = { open = false; onPick(name) },
+                    )
+                }
+            }
+        }
     }
 }

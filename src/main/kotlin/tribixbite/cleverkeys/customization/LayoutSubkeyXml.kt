@@ -202,6 +202,19 @@ object LayoutSubkeyXml {
     }
 
     /**
+     * An `<insert row="[name]"/>` line (a custom row, see `CustomRows`) at [index] among the rows
+     * (0 = before the first row, the row count = after the last). It is not a row: the rows keep
+     * their indices.
+     */
+    fun insertRowReference(xml: String, index: Int, name: String): String {
+        val rows = rowSpans(xml)
+        require(rows.isNotEmpty()) { "No rows to put it between" }
+        require(index in 0..rows.size) { "No position $index among ${rows.size} rows" }
+        val neighbour = if (index < rows.size) rows[index].span else rows.last().span
+        return insertNear(xml, neighbour, "<insert row=\"${escape(name)}\"/>", after = index >= rows.size)
+    }
+
+    /**
      * Move key [from] of row [rowIndex] so that it ends up at position [to] (drag and drop): the
      * keys in between shift by one, and the blanks and comments between them stay where they are.
      */
