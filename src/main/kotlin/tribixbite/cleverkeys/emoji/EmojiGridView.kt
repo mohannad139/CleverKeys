@@ -68,9 +68,9 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     // WhatsApp-style two-row picker instead of a single flat row of 20-25 variants.
     private val pairedTonePickerManager: EmojiPairedTonePickerManager by lazy { EmojiPairedTonePickerManager(context) }
     private var emojiPool: List<Emoji> = emptyList()
-    // The skin tone picked last (a Fitzpatrick modifier), or null for the default. Category
-    // cells that have a variant in this tone show it instead of the default one.
-    private var preferredTone: Int? = null
+    // The skin tone picked last for each emoji family (key: Emoji.strippedBase, value: a
+    // Fitzpatrick modifier). A family missing here shows its default variant.
+    private var preferredTones: MutableMap<String, Int> = mutableMapOf()
 
     /**
      * Set the search manager reference.
@@ -95,7 +95,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         onItemClickListener = this
         onItemLongClickListener = this  // Long-press shows emoji name in tooltip
         loadLastUsed()
-        preferredTone = loadPreferredTone()
+        preferredTones = loadPreferredTones()
         setEmojiGroup(if (lastUsed.isEmpty()) 0 else GROUP_LAST_USE)
         setupScrollListener()  // v1.2.6: Dismiss tooltip on scroll
         // The keyword index loads when the pane opens, before its search bar can take a query, not at
@@ -164,7 +164,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             emojiPool = emptyList()
         } else {
             emojiPool = emojiArray
-            emojiArray = Emoji.collapseSkinTones(emojiArray, preferredTone)
+            emojiArray = Emoji.collapseSkinTones(emojiArray, preferredTones)
         }
         adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
         onGroupShown?.invoke(if (group == GROUP_SEARCH) null else group)
@@ -287,7 +287,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     private fun emojisFor(group: Int): List<Emoji> {
         val list = (if (group == GROUP_LAST_USE) getLastEmojis() else Emoji.getEmojisByGroup(group))
             .filter(::isRenderable)
-        return if (group == GROUP_LAST_USE) list else Emoji.collapseSkinTones(list, preferredTone)
+        return if (group == GROUP_LAST_USE) list else Emoji.collapseSkinTones(list, preferredTones)
     }
 
     private fun updateDrag(rawDx: Float) {
@@ -413,7 +413,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
 
     /**
      * Shared by a plain tap and a pick from a skin-tone popup ([fromPicker]). A toned emoji
-     * becomes the remembered tone; choosing the default in a popup clears it again.
+     * becomes the remembered tone of its own family; choosing the default in a popup clears it.
      */
     private fun insertEmoji(emoji: Emoji, fromPicker: Boolean = false) {
         rememberTone(emoji, fromPicker)
@@ -440,12 +440,10 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
             fromPicker -> null             // the default was picked on purpose
             else -> return                 // a plain emoji typed from the grid says nothing
         }
-        if (newTone == preferredTone) return
-        preferredTone = newTone
-        try {
-            tonePreferences().edit().putInt(TONE_PREF, newTone ?: 0).apply()
-        } catch (_: Exception) {
-        }
+        val family = Emoji.strippedBase(emoji)
+        if (newTone == preferredTones[family]) return
+        if (newTone == null) preferredTones.remove(family) else preferredTones[family] = newTone
+        savePreferredTones()
         // After the popup that called us has gone: its anchor cell is about to be replaced.
         post { showCollapsedWithPreferredTone() }
     }
@@ -454,15 +452,36 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
     private fun showCollapsedWithPreferredTone() {
         if (emojiPool.isEmpty()) return // search and last-used are never collapsed
         val first = firstVisiblePosition
-        emojiArray = Emoji.collapseSkinTones(emojiPool, preferredTone)
+        emojiArray = Emoji.collapseSkinTones(emojiPool, preferredTones)
         adapter = EmojiViewAdapter(context, emojiArray) { cellTextColor }
         setSelection(first)
     }
 
-    private fun loadPreferredTone(): Int? = try {
-        tonePreferences().getInt(TONE_PREF, 0).takeIf { it in Emoji.SKIN_TONES }
-    } catch (_: Exception) {
-        null
+    // Stored as "<modifier code point>:<family>" strings; no emoji family contains a ':'.
+    private fun savePreferredTones() {
+        try {
+            tonePreferences().edit()
+                .putStringSet(TONES_PREF, preferredTones.map { (family, tone) -> "$tone:$family" }.toSet())
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun loadPreferredTones(): MutableMap<String, Int> {
+        val tones = mutableMapOf<String, Int>()
+        try {
+            val prefs = tonePreferences()
+            // The single global tone an earlier build kept is not used any more.
+            if (prefs.contains("tone")) prefs.edit().remove("tone").apply()
+            for (entry in prefs.getStringSet(TONES_PREF, null) ?: return tones) {
+                val parts = entry.split(":", limit = 2)
+                if (parts.size != 2) continue
+                val tone = parts[0].toIntOrNull()?.takeIf { it in Emoji.SKIN_TONES } ?: continue
+                tones[parts[1]] = tone
+            }
+        } catch (_: Exception) {
+        }
+        return tones
     }
 
     // Its own file: the last-use file's entries are all "count-emoji" pairs.
@@ -716,7 +735,7 @@ class EmojiGridView(context: Context, attrs: AttributeSet?) :
         const val GROUP_LAST_USE = -1
         const val GROUP_SEARCH = -2  // #41: Search mode
         private const val LAST_USE_PREF = "emoji_last_use"
-        private const val TONE_PREF = "tone"
+        private const val TONES_PREF = "tones"
     }
 }
 

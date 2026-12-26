@@ -98,18 +98,22 @@ class Emoji protected constructor(bytecode: String) {
         /**
          * Collapses a list down to one entry per base glyph, so e.g. the five skin-tone
          * variants of a wave sit under a single grid cell instead of six separate ones.
-         * The representative is the variant wearing [preferredTone] (on every modifier it
-         * has) when the family has one, else the unmodified (default, usually yellow)
-         * variant, else the first seen; first-seen order is otherwise preserved.
+         * The representative is the variant wearing the tone remembered for its family in
+         * [preferredTones] (keyed by [strippedBase]; on every modifier it has) when the
+         * family has one, else the unmodified (default, usually yellow) variant, else the
+         * first seen; first-seen order is otherwise preserved.
          */
         @JvmStatic
-        fun collapseSkinTones(list: List<Emoji>, preferredTone: Int? = null): List<Emoji> {
+        fun collapseSkinTones(list: List<Emoji>, preferredTones: Map<String, Int> = emptyMap()): List<Emoji> {
             val membersByBase = LinkedHashMap<String, MutableList<Emoji>>()
             for (e in list) {
                 membersByBase.getOrPut(stripSkinTone(e.kv().getString())) { mutableListOf() }.add(e)
             }
-            return membersByBase.values.map { members ->
-                (if (preferredTone != null) members.firstOrNull { uniformToneOf(it) == preferredTone } else null)
+            return membersByBase.map { (base, members) ->
+                val remembered = preferredTones[base]?.let { tone ->
+                    members.firstOrNull { uniformToneOf(it) == tone }
+                }
+                remembered
                     ?: members.firstOrNull { !hasSkinTone(it.kv().getString()) }
                     ?: members.first()
             }
