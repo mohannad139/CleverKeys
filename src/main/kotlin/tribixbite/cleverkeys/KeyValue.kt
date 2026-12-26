@@ -301,6 +301,11 @@ class KeyValue private constructor(
 
     fun withSymbol(symbol: String): KeyValue {
         var f = getFlags() and (FLAG_KEY_FONT or FLAG_SMALLER_FONT).inv()
+        // Personal addition: a symbol that is one private-use character (U+E000..U+F8FF) is one of
+        // the keyboard's own icons (its icon font stores them there), so it is drawn with that font
+        // rather than the system's, which has no glyph for it. It lets a layout give any key an icon:
+        // key0="&#xE017;:config" is the settings key drawn as the clipboard.
+        if (symbol.length == 1 && symbol[0] in '\uE000'..'\uF8FF') f = f or FLAG_KEY_FONT
         return when (getKind()) {
             Kind.Char, Kind.Keyevent, Kind.Event, Kind.Compose_pending,
             Kind.Hangul_initial, Kind.Hangul_medial, Kind.Modifier,
