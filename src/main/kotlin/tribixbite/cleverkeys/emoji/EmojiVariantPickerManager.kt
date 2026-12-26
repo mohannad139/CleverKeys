@@ -61,7 +61,9 @@ class EmojiVariantPickerManager(private val context: Context) {
         val cellSize = (40 * density).toInt()
         for (variant in variants) {
             val cell = TextView(context).apply {
-                text = variant.kv().getString()
+                // Same path as the grid cells: a variant only EmojiCompat's font can draw would
+                // otherwise show as an "x" box in this plain TextView.
+                text = EmojiCompatGlyphs.process(variant.kv().getString())
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
                 setTextColor(Color.WHITE)

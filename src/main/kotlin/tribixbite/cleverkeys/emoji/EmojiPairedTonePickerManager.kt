@@ -138,16 +138,16 @@ class EmojiPairedTonePickerManager(private val context: Context) {
                 selectedA = tone
                 highlightRow(rowA, tone)
                 updatePreview()
-            }.apply { text = sideABase + Emoji.toneChar(tone) })
+            }.apply { text = EmojiCompatGlyphs.process(sideABase + Emoji.toneChar(tone)) })
             rowB.addView(makeCell {
                 selectedB = tone
                 highlightRow(rowB, tone)
                 updatePreview()
-            }.apply { text = sideBBase + Emoji.toneChar(tone) })
+            }.apply { text = EmojiCompatGlyphs.process(sideBBase + Emoji.toneChar(tone)) })
         }
 
         val default = Emoji.pairedToneDefault(base, pool)
-        defaultResultCell.text = default?.kv()?.getString() ?: ""
+        defaultResultCell.text = default?.kv()?.getString()?.let { EmojiCompatGlyphs.process(it) } ?: ""
         defaultResultCell.visibility = if (default == null) View.GONE else View.VISIBLE
         updatePreview()
 
@@ -174,7 +174,7 @@ class EmojiPairedTonePickerManager(private val context: Context) {
 
     private fun updatePreview() {
         val result = currentCustomResult()
-        customResultCell.text = result?.kv()?.getString() ?: "•"
+        customResultCell.text = result?.kv()?.getString()?.let { EmojiCompatGlyphs.process(it) } ?: "•"
         customResultCell.alpha = if (result != null) 1f else 0.4f
     }
 

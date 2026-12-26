@@ -98,27 +98,36 @@ class Emoji protected constructor(bytecode: String) {
         /**
          * Collapses a list down to one entry per base glyph, so e.g. the five skin-tone
          * variants of a wave sit under a single grid cell instead of six separate ones.
-         * The unmodified (default, usually yellow) variant is preferred as the
-         * representative when present; first-seen order is otherwise preserved.
+         * The representative is the variant wearing [preferredTone] (on every modifier it
+         * has) when the family has one, else the unmodified (default, usually yellow)
+         * variant, else the first seen; first-seen order is otherwise preserved.
          */
         @JvmStatic
-        fun collapseSkinTones(list: List<Emoji>): List<Emoji> {
-            val repByBase = LinkedHashMap<String, Emoji>()
-            val repIsPlain = HashMap<String, Boolean>()
+        fun collapseSkinTones(list: List<Emoji>, preferredTone: Int? = null): List<Emoji> {
+            val membersByBase = LinkedHashMap<String, MutableList<Emoji>>()
             for (e in list) {
-                val s = e.kv().getString()
-                val base = stripSkinTone(s)
-                val plain = !hasSkinTone(s)
-                if (!repByBase.containsKey(base)) {
-                    repByBase[base] = e
-                    repIsPlain[base] = plain
-                } else if (plain && repIsPlain[base] != true) {
-                    repByBase[base] = e
-                    repIsPlain[base] = true
-                }
+                membersByBase.getOrPut(stripSkinTone(e.kv().getString())) { mutableListOf() }.add(e)
             }
-            return repByBase.values.toList()
+            return membersByBase.values.map { members ->
+                (if (preferredTone != null) members.firstOrNull { uniformToneOf(it) == preferredTone } else null)
+                    ?: members.firstOrNull { !hasSkinTone(it.kv().getString()) }
+                    ?: members.first()
+            }
         }
+
+        /**
+         * The one tone [e] wears on every modifier it has (both sides of a two-person
+         * gesture alike), or null for a default emoji and for a mixed-tone pair.
+         */
+        @JvmStatic
+        fun uniformToneOf(e: Emoji): Int? {
+            val mods = toneModifiersIn(e.kv().getString())
+            return if (mods.isNotEmpty() && mods.all { it == mods[0] }) mods[0] else null
+        }
+
+        /** True when [e] carries any skin-tone modifier. */
+        @JvmStatic
+        fun hasTone(e: Emoji): Boolean = hasSkinTone(e.kv().getString())
 
         /**
          * Every entry in [pool] sharing [representative]'s base glyph (itself included),
