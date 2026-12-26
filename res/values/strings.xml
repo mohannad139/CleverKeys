@@ -3271,6 +3271,8 @@
     <string name="layout_visual_kind_template">Template</string>
     <string name="layout_visual_kind_timestamp">Date / time</string>
     <string name="layout_visual_kind_display">Display only</string>
+    <string name="layout_visual_kind_macro">Macro (keys in order)</string>
+    <string name="layout_visual_field_macro">Keys, separated by commas</string>
     <string name="layout_visual_kind_name">Command or key name</string>
     <string name="layout_visual_field_symbol">Shown on the key</string>
     <string name="layout_visual_field_text">Typed text</string>

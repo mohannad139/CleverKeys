@@ -29,6 +29,9 @@ class SlotFields(val raw: String?, private val isCommandName: (String) -> Boolea
 
     val isEmpty: Boolean = text.isEmpty()
 
+    /** A macro without a label: several keys separated by commas (a lone comma is an ordinary key). */
+    private fun isMacro(t: String): Boolean = t.length > 1 && t.contains(',')
+
     val displayOnly: Boolean = parts != null && parts.syntax == Syntax.KIND && parts.kind == "display"
 
     /** What the key types or does: the payload of a detailed definition, else the text itself. */
@@ -64,7 +67,7 @@ class SlotFields(val raw: String?, private val isCommandName: (String) -> Boolea
         if (p != null) {
             if (p.syntax == Syntax.LABELED && newLabel.isEmpty()) {
                 return when (p.kind) {
-                    "text", "name" -> p.payload.ifEmpty { null }
+                    "text", "name", "macro" -> p.payload.ifEmpty { null }
                     else -> raw // a label-less action needs the detailed syntax
                 }
             }
@@ -72,6 +75,9 @@ class SlotFields(val raw: String?, private val isCommandName: (String) -> Boolea
         }
         if (newLabel.isEmpty()) return raw
         if (isCommandName(text)) return "$newLabel:$text"
+        // A macro (`a,b`) keeps being a macro: the label goes before it (`↻:a,b`). As a `:str` key it
+        // would type the text "a,b" instead of pressing the keys.
+        if (isMacro(text)) return "$newLabel:$text"
         val base = KeyDefinitionText.fromText(text) ?: return raw
         return KeyDefinitionText.format(base.copy(symbol = newLabel))
     }

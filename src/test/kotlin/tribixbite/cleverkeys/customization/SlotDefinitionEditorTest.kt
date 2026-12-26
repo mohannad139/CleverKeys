@@ -92,6 +92,18 @@ class SlotDefinitionEditorTest {
     }
 
     @Test
+    fun aMacroGainsItsLabelAsAMacroNotAsText() {
+        val f = fields("selectAll,paste")
+        assertThat(f.canEditLabel).isTrue()
+        assertThat(f.withLabel("↻")).isEqualTo("↻:selectAll,paste")
+        val labeled = fields("↻:selectAll,paste")
+        assertThat(labeled.label).isEqualTo("↻")
+        assertThat(labeled.value).isEqualTo("selectAll,paste")
+        assertThat(labeled.withLabel("")).isEqualTo("selectAll,paste")
+        assertThat(labeled.withValue("selectAll,copy")).isEqualTo("↻:selectAll,copy")
+    }
+
+    @Test
     fun aLoneCommaIsStillAnOrdinaryKey() {
         assertThat(fields(",").canEditFlags).isTrue()
     }

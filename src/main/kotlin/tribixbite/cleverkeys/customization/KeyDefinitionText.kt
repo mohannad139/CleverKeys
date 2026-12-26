@@ -10,8 +10,9 @@ import java.util.regex.Pattern
  * - [Syntax.KIND]: `:str symbol='ھ' flags='small,hidden':'ه'` (attributes, flags, any of the kinds
  *   in [KeyDefinitionText.KIND_KINDS]);
  * - [Syntax.LABELED]: `label:'text'`, `label:keyevent:66`, `label:template:'…'`,
- *   `label:timestamp:'…'` and `label:command_name` (no flags in this syntax).
- * Anything else (a bare name or character, a macro `a,b`, an intent) is edited as plain text.
+ *   `label:timestamp:'…'`, `label:command_name` and the macro `label:a,b` (no flags in this syntax).
+ * Anything else (a bare name or character, a macro without a label `a,b`, an intent) is edited as
+ * plain text.
  *
  * This only reads and writes text: whether the result is a key the keyboard accepts is still
  * decided by KeyValueParser.
@@ -31,7 +32,7 @@ object KeyDefinitionText {
     val KIND_KINDS = listOf("str", "char", "keyevent", "template", "timestamp", "display")
 
     /** Actions of the `label:action` syntax. */
-    val LABELED_KINDS = listOf("text", "keyevent", "template", "timestamp", "name")
+    val LABELED_KINDS = listOf("text", "keyevent", "template", "timestamp", "name", "macro")
 
     /** The flags the parser accepts, in the order they are written. */
     val KNOWN_FLAGS = listOf("dim", "small", "hidden", "force_repeat", "force_popover")
@@ -96,6 +97,9 @@ object KeyDefinitionText {
             rest.startsWith("timestamp:") ->
                 unquote(ANY_QUOTED, rest.removePrefix("timestamp:"), anyEscape = true)?.let { parts("timestamp", it) }
             rest.startsWith("intent:") -> null
+            // A macro with a label (`↻:selectAll,paste`): the keys it presses, in order, separated by
+            // commas (the keys may carry their own quotes and colons, so only the comma is looked for).
+            rest.contains(',') && rest.length > 1 -> parts("macro", rest)
             // A bare name (a command or key name): no quote, comma (macro) or further colon.
             rest.isNotEmpty() && rest.none { it == '\'' || it == ',' || it == ':' } -> parts("name", rest)
             else -> null

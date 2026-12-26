@@ -3157,6 +3157,8 @@
     <string name="layout_visual_kind_template">قالب</string>
     <string name="layout_visual_kind_timestamp">تاريخ / وقت</string>
     <string name="layout_visual_kind_display">عرض فقط</string>
+    <string name="layout_visual_kind_macro">ماكرو (مفاتيح بالترتيب)</string>
+    <string name="layout_visual_field_macro">المفاتيح، يفصل بينها فاصلة</string>
     <string name="layout_visual_kind_name">أمر أو اسم مفتاح</string>
     <string name="layout_visual_field_symbol">المعروض على المفتاح</string>
     <string name="layout_visual_field_text">النص المكتوب</string>

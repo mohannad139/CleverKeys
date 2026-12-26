@@ -38,9 +38,19 @@ class KeyDefinitionTextTest {
 
     @Test
     fun whatCannotBeSplitIsLeftToTheTextField() {
-        for (raw in listOf("cursor_left_char", "a", ":unknown:'x'", ":str foo='1':'x'", ":str symbol='x'", "L:a,b", "Label:intent:'{}'", "")) {
+        for (raw in listOf("cursor_left_char", "a", ":unknown:'x'", ":str foo='1':'x'", ":str symbol='x'", "Label:intent:'{}'", "")) {
             assertThat(KeyDefinitionText.parse(raw)).isNull()
         }
+    }
+
+    @Test
+    fun aLabeledMacroIsSplitIntoItsLabelAndItsKeys() {
+        val parts = KeyDefinitionText.parse("↻:selectAll,paste")!!
+        assertThat(parts.syntax).isEqualTo(KeyDefinitionParts.Syntax.LABELED)
+        assertThat(parts.kind).isEqualTo("macro")
+        assertThat(parts.symbol).isEqualTo("↻")
+        assertThat(parts.payload).isEqualTo("selectAll,paste")
+        assertThat(KeyDefinitionText.format(parts)).isEqualTo("↻:selectAll,paste")
     }
 
     @Test

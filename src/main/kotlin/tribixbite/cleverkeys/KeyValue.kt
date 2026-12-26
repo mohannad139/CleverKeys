@@ -305,7 +305,7 @@ class KeyValue private constructor(
         // the keyboard's own icons (its icon font stores them there), so it is drawn with that font
         // rather than the system's, which has no glyph for it. It lets a layout give any key an icon:
         // key0="&#xE017;:config" is the settings key drawn as the clipboard.
-        if (symbol.length == 1 && symbol[0] in '\uE000'..'\uF8FF') f = f or FLAG_KEY_FONT
+        if (isIconSymbol(symbol)) f = f or FLAG_KEY_FONT
         return when (getKind()) {
             Kind.Char, Kind.Keyevent, Kind.Event, Kind.Compose_pending,
             Kind.Hangul_initial, Kind.Hangul_medial, Kind.Modifier,
@@ -580,8 +580,16 @@ class KeyValue private constructor(
         fun makeMacro(symbol: String, keys: Array<KeyValue>, flags: Int): KeyValue {
             var f = flags
             if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
+            if (isIconSymbol(symbol)) f = f or FLAG_KEY_FONT
             return KeyValue(Macro(keys, symbol), Kind.Macro, 0, f)
         }
+
+        /**
+         * Personal addition: a symbol that is one private-use character (U+E000..U+F8FF) is one of
+         * the keyboard's own icons (its icon font stores them there), so it is drawn with that font:
+         * the system's has no glyph for it.
+         */
+        private fun isIconSymbol(symbol: String): Boolean = symbol.length == 1 && symbol[0] in '\uE000'..'\uF8FF'
 
         /**
          * Make a timestamp key that inserts current date/time when pressed.
@@ -599,6 +607,7 @@ class KeyValue private constructor(
         fun makeTimestampKey(symbol: String, pattern: String, flags: Int = 0): KeyValue {
             var f = flags
             if (symbol.length > 1) f = f or FLAG_SMALLER_FONT
+            if (isIconSymbol(symbol)) f = f or FLAG_KEY_FONT
             return KeyValue(TimestampFormat(pattern, symbol), Kind.Timestamp, 0, f)
         }
 

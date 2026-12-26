@@ -1197,7 +1197,10 @@ private fun ValueEditDialog(
     val parts = remember(text, describe) { if (describe) KeyDefinitionText.parse(text) else null }
     // A plain text key can be turned into the detailed form (label, flags …); a command name cannot.
     val asDetailed = remember(text, describe) {
-        if (describe && text.isNotEmpty() && !text.contains(':') && KeyValue.getSpecialKeyByName(text) == null) {
+        // (A macro `a,b` is not: as a `:str` key it would type the text instead of pressing the keys.)
+        if (describe && text.isNotEmpty() && !text.contains(':') && !(text.length > 1 && text.contains(',')) &&
+            KeyValue.getSpecialKeyByName(text) == null
+        ) {
             KeyDefinitionText.fromText(text)
         } else {
             null
@@ -1351,6 +1354,7 @@ private fun kindLabelRes(kind: String): Int = when (kind) {
     "template" -> R.string.layout_visual_kind_template
     "timestamp" -> R.string.layout_visual_kind_timestamp
     "display" -> R.string.layout_visual_kind_display
+    "macro" -> R.string.layout_visual_kind_macro
     else -> R.string.layout_visual_kind_name
 }
 
@@ -1361,6 +1365,7 @@ private fun payloadLabelRes(kind: String): Int = when (kind) {
     "template" -> R.string.layout_visual_field_template
     "timestamp" -> R.string.layout_visual_field_pattern
     "display" -> R.string.layout_visual_field_display
+    "macro" -> R.string.layout_visual_field_macro
     else -> R.string.layout_visual_field_name
 }
 
