@@ -1,3 +1,22 @@
+## CleverKeys (fork)
+
+A personal fork of [tribixbite/CleverKeys](https://github.com/tribixbite/CleverKeys), a local-only Android keyboard for power users. It is not kept in sync with upstream's latest changes.
+
+**What this fork adds**
+
+- **Visual layout editor**: edit rows and keys on a live preview (drag and drop, 3×3 gesture slots), kept in sync with the XML.
+- **Custom rows**: build your own rows and insert them into any layout.
+- **Variants grid**: long-press opens a grid of any texts, with macros and named actions.
+- **Text shortcuts**: type an abbreviation, get the full text in the suggestion bar.
+- **Emoji**: skin-tone variants collapse into one cell with a long-press picker, each emoji remembers its last tone, and handshake pairs are merged into one button.
+- **Arabic and RTL**: Arabic UI language, Arabic punctuation, bracket mirroring in RTL text, safer cursor movement.
+- **Keys and gestures**: `switch_layout_1..10` keys, a hidden-label flag, per-key hold behavior (repeat or popover), a numpad layout option.
+- **Fixes**: clipboard and GIF panes no longer sit behind the system navigation bar.
+
+The rest of this README is upstream's.
+
+---
+
 <div align="center">
 </br>
 <img src="./res/mipmap-xxxhdpi/ic_launcher.png" width="200" />
