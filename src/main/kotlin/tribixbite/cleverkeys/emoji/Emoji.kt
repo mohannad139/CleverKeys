@@ -107,7 +107,7 @@ class Emoji protected constructor(bytecode: String) {
         fun collapseSkinTones(list: List<Emoji>, preferredTones: Map<String, Int> = emptyMap()): List<Emoji> {
             val membersByBase = LinkedHashMap<String, MutableList<Emoji>>()
             for (e in list) {
-                membersByBase.getOrPut(stripSkinTone(e.kv().getString())) { mutableListOf() }.add(e)
+                membersByBase.getOrPut(familyOf(e.kv().getString())) { mutableListOf() }.add(e)
             }
             return membersByBase.map { (base, members) ->
                 val remembered = preferredTones[base]?.let { tone ->
@@ -141,8 +141,8 @@ class Emoji protected constructor(bytecode: String) {
          */
         @JvmStatic
         fun variantsFor(representative: Emoji, pool: List<Emoji>): List<Emoji> {
-            val base = stripSkinTone(representative.kv().getString())
-            val variants = pool.filter { stripSkinTone(it.kv().getString()) == base }
+            val base = familyOf(representative.kv().getString())
+            val variants = pool.filter { familyOf(it.kv().getString()) == base }
             if (variants.size <= 1) return variants
             return variants.sortedBy { e ->
                 val s = e.kv().getString()
@@ -168,9 +168,18 @@ class Emoji protected constructor(bytecode: String) {
         @JvmStatic
         fun toneChar(modifier: Int): String = String(Character.toChars(modifier))
 
-        /** The base glyph [e] collapses to (its grid-cell key), with modifiers stripped. */
+        /**
+         * The grid-cell key [e] collapses to: its base glyph with the modifiers stripped, and
+         * with the handshake pair (🫱 ZWJ 🫲) folded into its classic sibling (🤝), so both
+         * share one cell and one remembered tone.
+         */
         @JvmStatic
-        fun strippedBase(e: Emoji): String = stripSkinTone(e.kv().getString())
+        fun strippedBase(e: Emoji): String = familyOf(e.kv().getString())
+
+        private fun familyOf(s: String): String {
+            val base = stripSkinTone(s)
+            return if (base == HANDSHAKE_PAIR_BASE) HANDSHAKE_CLASSIC else base
+        }
 
         private fun toneModifiersIn(s: String): List<Int> {
             val mods = mutableListOf<Int>()
@@ -188,14 +197,23 @@ class Emoji protected constructor(bytecode: String) {
          * holding hands, a couple) where each side's tone is chosen independently, instead
          * of the ordinary case where one tone applies to the whole glyph. [pool] is
          * [variantsFor]'s result for the cell in question. A single shared tone tops out
-         * at 5 toned variants (plus the default), so a bigger set that is *entirely*
-         * two-modifier sequences is the signature of this shape instead.
+         * at 5 toned variants (plus the default), so a set with more than 5 two-modifier
+         * sequences is the signature of this shape instead. Single-tone members may sit
+         * beside them (the handshake's 🤝 + one tone, folded into the same cell).
          */
         @JvmStatic
-        fun isPairedToneFamily(pool: List<Emoji>): Boolean {
-            val toned = pool.filter { hasSkinTone(it.kv().getString()) }
-            return toned.size > 6 && toned.all { toneModifiersIn(it.kv().getString()).size == 2 }
-        }
+        fun isPairedToneFamily(pool: List<Emoji>): Boolean =
+            pool.count { toneModifiersIn(it.kv().getString()).size == 2 } > 5
+
+        /**
+         * The glyph a paired family's two sides are made of, tones stripped (🫱 ZWJ 🫲 for
+         * the handshake), read off any two-tone member of [pool]; null when it has none.
+         * The picker splits it on the ZWJ to draw one tone row per side.
+         */
+        @JvmStatic
+        fun pairedToneBase(pool: List<Emoji>): String? =
+            pool.firstOrNull { toneModifiersIn(it.kv().getString()).size == 2 }
+                ?.let { stripSkinTone(it.kv().getString()) }
 
         /** Every two-tone member of [pool], keyed by (side-A tone, side-B tone). */
         @JvmStatic
@@ -213,31 +231,31 @@ class Emoji protected constructor(bytecode: String) {
         // both sides (as in "people holding hands", a couple, a kiss): its own data only
         // ever lists the 20 *different*-tone combinations, because "no selection" and
         // "both sides the same tone" are instead covered by a separate, single-glyph
-        // sibling (🤝) that takes one shared modifier the ordinary way.
+        // sibling (🤝) that takes one shared modifier the ordinary way. The grid folds the
+        // two into one cell keyed by the sibling ([familyOf]); the picker then offers every
+        // combination from it.
         private const val HANDSHAKE_PAIR_BASE = "🫱\u200d🫲"
         private const val HANDSHAKE_CLASSIC = "🤝"
 
         /**
-         * The tone-independent default for a paired-tone family's [base] — the plain
-         * member of [pool] if the family's own data has one, else the handshake's
-         * classic single-glyph sibling for that one special case, else null when neither
-         * applies (this dataset has no insertable default for a few families).
+         * The tone-independent default for a paired-tone family's cell key [base] (as
+         * [strippedBase] gives it) — the plain member of [pool], which for the handshake
+         * is its classic 🤝; null when the dataset has no insertable default.
          */
         @JvmStatic
         fun pairedToneDefault(base: String, pool: List<Emoji>): Emoji? =
             pool.firstOrNull { it.kv().getString() == base }
-                ?: if (base == HANDSHAKE_PAIR_BASE) getEmojiByString(HANDSHAKE_CLASSIC) else null
 
         /**
-         * The emoji for [base] when both sides share [tone] — an exact match in [pool]
-         * if the family's data includes same-tone pairs, else the handshake's classic
-         * sibling with that one tone applied, else null (no insertable result).
+         * The emoji for [base] when both sides share [tone] — an exact two-tone match in
+         * [pool] if the family's data includes same-tone pairs, else the member that is
+         * [base] with that one tone applied (the handshake's 🤝 + tone), else null.
          */
         @JvmStatic
         fun pairedToneSameTone(base: String, tone: Int, pool: List<Emoji>): Emoji? {
             pairedToneLookup(pool)[Pair(tone, tone)]?.let { return it }
-            if (base == HANDSHAKE_PAIR_BASE) return getEmojiByString(HANDSHAKE_CLASSIC + toneChar(tone))
-            return null
+            val single = base + toneChar(tone)
+            return pool.firstOrNull { it.kv().getString() == single }
         }
 
         /**

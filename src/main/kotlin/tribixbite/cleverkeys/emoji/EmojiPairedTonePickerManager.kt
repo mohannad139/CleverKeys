@@ -114,7 +114,7 @@ class EmojiPairedTonePickerManager(private val context: Context) {
     }
 
     /**
-     * Show the picker anchored above [anchor]. [base] is the family's stripped base (as
+     * Show the picker anchored above [anchor]. [base] is the family's cell key (as
      * [Emoji.strippedBase] gives it) and [pool] is [Emoji.variantsFor]'s result for the
      * long-pressed cell — the same two values [Emoji.isPairedToneFamily] was checked
      * against. [onPicked] fires with the chosen emoji; the picker dismisses either way
@@ -127,7 +127,9 @@ class EmojiPairedTonePickerManager(private val context: Context) {
         selectedA = null
         selectedB = null
 
-        val segments = base.split("\u200d")
+        // The sides come from the two-tone members, not from [base]: the handshake's cell key
+        // is its single glyph (🤝), while its two sides are 🫱 and 🫲.
+        val segments = (Emoji.pairedToneBase(pool) ?: base).split("\u200d")
         sideABase = segments.first()
         sideBBase = segments.last()
 

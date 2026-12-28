@@ -596,6 +596,9 @@ class KeyboardReceiver(
                 // Saga landscape 2026-10-26: the editor's cancel/delete sat under the camera
                 // cutout, where a systemui overlay owns the touches. Pad like the keys.
                 WindowLayoutUtils.keepPaneClearOfSideInsets(clipboardPane)
+                // Its bottom row (the paging / selection controls) must not sit behind the
+                // navigation bar while the pane stands in for the keys, like the emoji pane.
+                WindowLayoutUtils.padPaneBottom(clipboardPane) { fresh -> paneBottomInset(fresh) }
                 showContentPane()
 
                 currentPaneType = PaneType.CLIPBOARD
@@ -639,6 +642,8 @@ class KeyboardReceiver(
                 gifPaneView.layoutParams = paneLayoutParams(effectivePaneHeight())
                 container.addView(gifPaneView)
                 WindowLayoutUtils.keepPaneClearOfSideInsets(gifPaneView)
+                // Same as the emoji and clipboard panes: its pagination bar is the bottom row.
+                WindowLayoutUtils.padPaneBottom(gifPaneView) { fresh -> paneBottomInset(fresh) }
                 showContentPane()
 
                 // H-3: runtime (custom/decorative) themes need a programmatic repaint
