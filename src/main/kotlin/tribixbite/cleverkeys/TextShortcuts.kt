@@ -10,8 +10,11 @@ import java.util.Locale
 /**
  * A text shortcut (personal addition, not upstream): typing [abbreviation] offers [expansion]
  * as a suggestion in the bar; tapping it replaces the typed abbreviation with the full text.
+ *
+ * [category] only files it on the Text Shortcuts screen (empty = none); it does not change what
+ * is offered: an abbreviation matches whatever category it is in.
  */
-data class TextShortcut(val abbreviation: String, val expansion: String)
+data class TextShortcut(val abbreviation: String, val expansion: String, val category: String = "")
 
 /**
  * The user's text shortcuts (Settings → Text Shortcuts).
@@ -29,6 +32,7 @@ object TextShortcuts {
     private const val TAG = "TextShortcuts"
     private const val PREFS_NAME = "text_shortcuts"
     private const val KEY_ENTRIES = "entries"
+    private const val KEY_CATEGORIES = "categories"
 
     @Volatile
     private var loaded: List<TextShortcut>? = null
@@ -68,6 +72,45 @@ object TextShortcuts {
         return read
     }
 
+    /**
+     * The category names shortcuts can be filed under, in the order the user keeps them. Kept apart
+     * from the shortcuts so a category can be empty; a category some shortcut uses is always in the
+     * list, even if the stored list lost it.
+     */
+    @Synchronized
+    fun categories(context: Context): List<String> {
+        val stored = try {
+            parseCategories(
+                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(KEY_CATEGORIES, null)
+            )
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val used = all(context).map { it.category }.filter { it.isNotEmpty() }
+        return (stored + used).distinct()
+    }
+
+    /** Replace the list of category names (names are trimmed; blanks and repeats are dropped). */
+    @Synchronized
+    fun saveCategories(context: Context, categories: List<String>) {
+        val array = JSONArray()
+        for (name in categories.map { it.trim() }.filter { it.isNotEmpty() }.distinct()) array.put(name)
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_CATEGORIES, array.toString()).apply()
+    }
+
+    private fun parseCategories(json: String?): List<String> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(json)
+            (0 until array.length()).map { array.optString(it).trim() }.filter { it.isNotEmpty() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Category list unreadable, ignoring: ${e.message}")
+            emptyList()
+        }
+    }
+
     /** The full text for the typed word [typed], or null when it is no shortcut. */
     fun expansionFor(context: Context, typed: String): String? {
         val key = normalize(typed)
@@ -81,7 +124,9 @@ object TextShortcuts {
     fun save(context: Context, shortcuts: List<TextShortcut>) {
         val array = JSONArray()
         for (s in shortcuts) {
-            array.put(JSONObject().put("a", s.abbreviation).put("e", s.expansion))
+            val entry = JSONObject().put("a", s.abbreviation).put("e", s.expansion)
+            if (s.category.isNotEmpty()) entry.put("c", s.category)
+            array.put(entry)
         }
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_ENTRIES, array.toString()).apply()
@@ -108,7 +153,7 @@ object TextShortcuts {
                 val o = array.optJSONObject(i) ?: continue
                 val a = o.optString("a")
                 val e = o.optString("e")
-                if (a.isNotEmpty() && e.isNotEmpty()) out.add(TextShortcut(a, e))
+                if (a.isNotEmpty() && e.isNotEmpty()) out.add(TextShortcut(a, e, o.optString("c").trim()))
             }
         } catch (e: Exception) {
             Log.w(TAG, "Shortcut list unreadable, ignoring: ${e.message}")

@@ -3357,6 +3357,19 @@
     <string name="text_shortcuts_error_empty">Enter an abbreviation</string>
     <string name="text_shortcuts_error_letters">Letters only, no spaces or digits</string>
     <string name="text_shortcuts_error_duplicate">This abbreviation already exists</string>
+    <string name="text_shortcuts_category">Category</string>
+    <string name="text_shortcuts_category_all">All</string>
+    <string name="text_shortcuts_category_none">No category</string>
+    <string name="text_shortcuts_manage_categories">Categories</string>
+    <string name="text_shortcuts_categories_title">Categories</string>
+    <string name="text_shortcuts_category_count">%1$d shortcuts</string>
+    <string name="text_shortcuts_category_new">New category</string>
+    <string name="text_shortcuts_category_rename">Rename</string>
+    <string name="text_shortcuts_category_delete_title">Delete the category \u201c%1$s\u201d?</string>
+    <string name="text_shortcuts_category_delete_message">Its shortcuts are kept, without a category.</string>
+    <string name="text_shortcuts_category_error_empty">Enter a name</string>
+    <string name="text_shortcuts_category_error_duplicate">A category with this name already exists</string>
+    <string name="text_shortcuts_close">Close</string>
     <string name="provenance_origin_shortcut">Text shortcut</string>
     <!-- Numpad layout: a layout from the layouts list (personal addition) -->
     <string name="input_numpad_layout_from_list">A layout from the list…</string>
