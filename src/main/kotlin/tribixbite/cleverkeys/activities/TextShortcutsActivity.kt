@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 import tribixbite.cleverkeys.theme.KeyboardTheme
 
 /**
- * Text Shortcuts (personal addition, not upstream): a list of abbreviation → full text pairs.
+ * Text Shortcuts (personal addition, not upstream): a list of abbreviation to full text pairs.
  * Typing an abbreviation in full puts its full text first in the suggestion bar; a tap on it
  * replaces the abbreviation (see [TextShortcuts] and `SuggestionHandler`). Every change is saved
  * at once; the keyboard picks it up on the next typed letter.
