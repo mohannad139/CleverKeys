@@ -61,6 +61,9 @@ class SuggestionHandler(
     private val keyeventhandler: KeyEventHandler
 ) : KeyEventHandler.LearningHooks {
     companion object {
+        /** Longest letters-only string a key can type and still count as one typed word. */
+        private const val MAX_KEY_WORD_LENGTH = 32
+
         /**
          * THE "typed contraction or elision of an active language" predicate (r37, extended by
          * audit A.4): the space commit, the bar injection and the add prompt all read it through
@@ -4737,6 +4740,16 @@ class SuggestionHandler(
      * @param editorInfo Editor info for app detection
      */
     fun handleRegularTyping(text: String, ic: InputConnection?, editorInfo: EditorInfo?) {
+        // Personal patch (not upstream): a key that types a whole WORD (a swipe or long-press
+        // bound to "كم", say) is the same as tapping its letters one by one. It used to take the
+        // multi-character branch at the end, which is meant for pastes and macros: it abandoned
+        // the word, so it was never learned and never became the context of the word after it
+        // (`كم` then `عمرك` learned no `كم → عمرك`, while `ك`, `م`, `عمرك` did). Letters only: a
+        // string with a space, a digit, a symbol or an emoji in it stays a macro.
+        if (text.length in 2..MAX_KEY_WORD_LENGTH && !isPasswordMode && text.all { it.isLetter() }) {
+            for (letter in text) handleRegularTyping(letter.toString(), ic, editorInfo)
+            return
+        }
         // D4: every typed text ends a dismissable prompt first — a letter, space, punctuation, an
         // emoji, a pasted or macro string. A space that completes an unknown word raises a new
         // one further down.
