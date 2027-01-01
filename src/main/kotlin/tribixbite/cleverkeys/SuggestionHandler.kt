@@ -5417,6 +5417,17 @@ class SuggestionHandler(
     }
 
     /**
+     * The word at the caret as the suggestion bar sees it: the letters before the caret and, when
+     * the caret was read from the editor (tapped or moved into a word), those after it. What a
+     * chosen suggestion replaces ([PredictionContextTracker.getCharsToDeleteForPrediction]).
+     */
+    private fun wordAtCaretWithSuffix(): String {
+        val before = contextTracker.getCurrentWord()
+        if (before.isEmpty() || !contextTracker.wasSyncedFromCursor()) return before
+        return before + contextTracker.getCurrentWordSuffix()
+    }
+
+    /**
      * Update predictions based on current partial word.
      *
      * Shared by the typing path ([handleRegularTyping] / [handleBackspace]) and, since WP9 R-1
@@ -5429,7 +5440,11 @@ class SuggestionHandler(
      */
     private fun updatePredictionsForCurrentWord(ic: InputConnection?, editorInfo: EditorInfo?) {
         if (contextTracker.getCurrentWordLength() > 0) {
-            val partial = contextTracker.getCurrentWord()
+            // Caret in the middle of a word: the suggestions are for the WHOLE word, the letters
+            // after the caret included (`مط|توب` looks up `مطتوب` and can offer `مكتوب`, not the
+            // completions of `مط`), because choosing one replaces the whole word. Personal
+            // patch: upstream looked up the part before the caret only (v1.2.7).
+            val partial = wordAtCaretWithSuffix()
             // Bar highlight == space commit (2026-10-11): read on the main thread, which owns them.
             val inTerminal = isTerminalEditor(editorInfo)
             // The `+word` chip is a dictionary offer too: never in a URI / e-mail field (D3).
@@ -5648,7 +5663,7 @@ class SuggestionHandler(
                 if (inTerminal && barRows.words.isEmpty()) {
                     if (Thread.currentThread().isInterrupted) return@cancelAndSubmit
                     mainHandler.post {
-                        if (contextTracker.getCurrentWord() == partial && !specialPromptActive) {
+                        if (wordAtCaretWithSuffix() == partial && !specialPromptActive) {
                             suggestionBar?.clearSuggestions()
                         }
                     }
@@ -5677,7 +5692,7 @@ class SuggestionHandler(
                         // a word boundary or a terminal key may have changed or emptied the tracked
                         // word while this was queued; painting it then is the stale bar the Termux
                         // report described (2026-10-07). Read on the main thread, which owns the tracker.
-                        if (contextTracker.getCurrentWord() != partial) return@post
+                        if (wordAtCaretWithSuffix() != partial) return@post
 
                         // The highlighted entry is exactly what space would commit now: same
                         // resolver, same guards, memo already warm. The non-prose read happens

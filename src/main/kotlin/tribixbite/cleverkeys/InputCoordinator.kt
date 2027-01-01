@@ -350,9 +350,10 @@ class InputCoordinator(
             contextTracker.synchronizeWithCursor(ic, language, editorInfo)
 
             // Trigger predictions for the synced word
-            // v1.2.7 FIX: Use PREFIX ONLY for prediction lookup, not fullWord
-            // When cursor is at "per|fect", we want "per" matches (person, perhaps), not "perfect" matches
-            // The suffix is only used for deletion when a prediction is selected
+            // v1.2.7 looked up the PREFIX ONLY here ("per|fect" -> "per" matches). Personal patch:
+            // SuggestionHandler now looks up the WHOLE word at the caret (prefix + suffix, see
+            // wordAtCaretWithSuffix), since a chosen suggestion replaces all of it; `prefix` is
+            // only the "is there a word at the caret" test here.
             val prefix = contextTracker.getCurrentWord()
             val suffix = contextTracker.getCurrentWordSuffix()
 
